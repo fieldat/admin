@@ -212,7 +212,7 @@
   .player{
     position:absolute;bottom:.5%;height:76%;max-width:40%;
     display:flex;align-items:flex-end;justify-content:center;
-    transition:transform .18s ease,filter .3s ease;
+    transition:transform .18s ease,filter .3s ease,opacity .3s ease;
   }
   .player.p1{left:8%}
   .player.p2{right:8%}
@@ -251,6 +251,34 @@
   @keyframes impactPop{0%{opacity:.95;transform:scale(.28)}100%{opacity:0;transform:scale(2.3)}}
   .player.dim{filter:brightness(.55) saturate(.35)}
   .player.dead{opacity:.62;filter:grayscale(.6) brightness(.78);transform-origin:50% 100%}
+  /* 倒地后压暗别太重，躺在地上的姿势要看得清 */
+  .player.dead.kodown{opacity:.8;filter:grayscale(.38) brightness(.86)}
+  /* ===== KO 倒地 / 下回合起身 ===== */
+  .player{--fr:82deg;--kx:-12px}
+  .player.p2{--fr:-82deg;--kx:12px}
+  .player.kodown{
+    transform-origin:50% 100%;z-index:3;
+    animation:koFall .78s cubic-bezier(.32,.04,.36,1) forwards;
+  }
+  @keyframes koFall{
+    0%  {transform:translateX(0) rotate(0deg) translateY(0) scale(1)}
+    14% {transform:translateX(calc(var(--kx)*.22)) rotate(calc(var(--fr)*-.11)) translateY(-1.4%) scale(1.02)}
+    58% {transform:translateX(calc(var(--kx)*.82)) rotate(calc(var(--fr)*.82)) translateY(.7%) scale(.975)}
+    72% {transform:translateX(var(--kx)) rotate(calc(var(--fr)*1.04)) translateY(2.1%) scale(.93)}
+    85% {transform:translateX(var(--kx)) rotate(calc(var(--fr)*.97)) translateY(1.1%) scale(.946)}
+    100%{transform:translateX(var(--kx)) rotate(var(--fr)) translateY(1.6%) scale(.94)}
+  }
+  .player.rising{
+    transform-origin:50% 100%;z-index:3;
+    animation:koRise .84s cubic-bezier(.22,.72,.26,1) forwards;
+  }
+  @keyframes koRise{
+    0%  {transform:translateX(var(--kx)) rotate(var(--fr)) translateY(1.6%) scale(.94)}
+    46% {transform:translateX(calc(var(--kx)*.42)) rotate(calc(var(--fr)*.26)) translateY(-2.2%) scale(1.01)}
+    72% {transform:translateX(calc(var(--kx)*.1)) rotate(calc(var(--fr)*-.06)) translateY(.3%) scale(1.025)}
+    88% {transform:translateX(0) rotate(calc(var(--fr)*.02)) translateY(-.5%) scale(.995)}
+    100%{transform:translateX(0) rotate(0deg) translateY(0) scale(1)}
+  }
   .player.heal{animation:healGlow .5s ease}
   @keyframes healGlow{
     0%,100%{filter:none}
@@ -1396,8 +1424,6 @@
       SFX.hit(c.tone, true);                          // 终结重击
       hitFx(loser, c.tone, true);
       loserEl.classList.add('hit');
-      loserEl.style.transformOrigin = '50% 100%';
-      loserEl.style.transform = 'translateX(' + (actor === 1 ? 26 : -26) + 'px) rotate(' + (actor === 1 ? 7 : -7) + 'deg)';  // 被打退半步
     }, finAt + 140);
 
     setTimeout(()=>{
@@ -1407,7 +1433,7 @@
       setTimeout(()=> showBanner('K.O.', 'ko'), 70);   // 原声 0.07s 才出口，字幕跟着声音走
       setTimeout(hideBanner, 1150);
       hitFx(loser, c.tone, true);
-      loserEl.classList.add('dead');
+      loserEl.classList.add('dead','kodown');
       loserEl.classList.remove('hit');
     }, finAt + 640);
     setTimeout(()=>{ flashNow(); ashBurst(); }, finAt + 1200);
@@ -1466,8 +1492,12 @@
       bar.style.transition = 'none'; bar.style.width = '100%';
       void bar.offsetWidth;
       tr.style.transition = ''; bar.style.transition = '';
-      el.classList.remove('dead','hit','heal');
-      el.style.transform = ''; el.style.transformOrigin = '';
+      const wasDown = el.classList.contains('kodown');
+      el.classList.remove('hit','heal');
+      if(!wasDown){
+        el.classList.remove('dead');
+        el.style.transform = ''; el.style.transformOrigin = '';
+      }
       showAtk(p, false);
       $('hpNum'+p).textContent = MAXHP;
     });
@@ -1494,6 +1524,26 @@
       state.locked = false;
       renderTurn();
     }, 3900);
+
+    /* 上一回合被打倒的一方：ROUND 字幕念到一半时撑地起身，正好在 READY 前站稳 */
+    [1,2].forEach(p=> standUp(p, 760));
+  }
+
+  /* 倒地 → 起身：先保持躺姿，再用 koRise 播一遍，结束清掉类与内联样式 */
+  function standUp(p, delay){
+    const el = $('pl'+p);
+    if(!el.classList.contains('kodown')) return;
+    setTimeout(()=>{
+      if(!el.classList.contains('kodown')) return;
+      el.classList.add('rising');
+      el.classList.remove('dead');
+      const clean = ()=>{
+        el.classList.remove('kodown','rising','dead');
+        el.style.transform = ''; el.style.transformOrigin = '';
+      };
+      el.addEventListener('animationend', clean, {once:true});
+      setTimeout(clean, 1400);   /* 兜底：动画被打断也不至于一直躺着 */
+    }, delay);
   }
 
   function roundEnd(winner){
