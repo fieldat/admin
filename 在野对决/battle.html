@@ -18,7 +18,7 @@
   /* 背景图单独一层，便于整体上移，让地面线与人物落脚点对齐 */
   .bg-img{
     position:absolute;inset:0;
-    background:url("assets/bg-arena.jpg") center center / cover no-repeat;
+    background:url("assets/bg-arena.webp") center center / cover no-repeat;
     transform:translateY(var(--bg-y,-5.6%)) scale(1.09);
     transform-origin:50% 42%;
   }
@@ -116,6 +116,7 @@
   .player img{
     max-height:100%;max-width:100%;object-fit:contain;display:block;
     filter:drop-shadow(0 8px 20px rgba(0,0,0,.6));
+    transition:opacity .28s ease;
   }
   .player.p2 img{transform:scaleX(-1)}
   /* 原地出招的透明逐帧贴图，叠在站立像之上 */
@@ -362,6 +363,18 @@
   }
   .over button:hover,.over a:hover{background:rgba(255,255,255,.18)}
 
+  /* 开场加载（等立绘到位再亮台） */
+  .boot{position:fixed;inset:0;z-index:50;background:#050409;
+    display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;
+    transition:opacity .5s ease}
+  .boot.off{opacity:0;pointer-events:none}
+  .boot span{font-size:12px;letter-spacing:.42em;font-weight:900;color:#ffd23f}
+  .boot i{width:132px;height:2px;border-radius:2px;background:rgba(255,255,255,.14);position:relative;overflow:hidden}
+  .boot i::after{content:"";position:absolute;top:0;bottom:0;width:42%;
+    background:linear-gradient(90deg,transparent,#ff4a35,#ffd23f,transparent);
+    animation:bootRun 1s linear infinite}
+  @keyframes bootRun{0%{transform:translateX(-110%)}100%{transform:translateX(340%)}}
+
   /* 手机横屏（矮宽屏）：压缩血条与舞台，答题区贴到底部 */
   @media (max-height:480px) and (orientation:landscape){
     .top{padding:.6vh 2vw 0;gap:8px}
@@ -388,17 +401,22 @@
     .fx-art img,#fxVideo{max-height:64vh}
   }
 </style>
+<link rel="preload" as="image" href="assets/bg-arena.webp" fetchpriority="high">
+<link rel="preload" as="image" href="assets/fighter-red.webp" fetchpriority="high">
+<link rel="preload" as="image" href="assets/fighter-blue.webp" fetchpriority="high">
 </head>
 <body>
 
 <div class="bg"><div class="bg-img"></div></div>
+
+<div class="boot" id="boot"><span>LOADING</span><i></i></div>
 
 <div class="wrap">
 
   <!-- 顶部：双方血条 -->
   <header class="top">
     <div class="fighter left" id="fb1">
-      <img class="f-avatar" id="ava1" src="assets/avatar-red.png" alt="炎拳">
+      <img class="f-avatar" id="ava1" src="assets/avatar-red.webp" alt="炎拳">
       <div class="f-info">
         <div class="f-name"><span class="tag">1P</span><span id="name1">炎拳 · 火</span></div>
         <div class="hpbar">
@@ -411,7 +429,7 @@
     <div class="vs"><b>VS</b><span>BATTLE</span></div>
 
     <div class="fighter right" id="fb2">
-      <img class="f-avatar" id="ava2" src="assets/avatar-blue.png" alt="雷影">
+      <img class="f-avatar" id="ava2" src="assets/avatar-blue.webp" alt="雷影">
       <div class="f-info">
         <div class="f-name"><span id="name2">雷影 · 电</span><span class="tag">2P</span></div>
         <div class="hpbar">
@@ -428,11 +446,11 @@
     <div class="p-shadow s1"></div>
     <div class="p-shadow s2"></div>
     <div class="player p1" id="pl1">
-      <img id="art1" src="assets/fighter-red.png" alt="炎拳">
+      <img id="art1" src="assets/fighter-red.webp" alt="炎拳">
       <img class="atk" id="atk1" alt="" style="--atk-h:104%;--ax:-43%">
     </div>
     <div class="player p2" id="pl2">
-      <img id="art2" src="assets/fighter-blue.png" alt="雷影">
+      <img id="art2" src="assets/fighter-blue.webp" alt="雷影">
       <img class="atk" id="atk2" alt="" style="--atk-h:99%;--ax2:-57%">
     </div>
     <div class="turn-tip" id="turnTip">1P 回合</div>
@@ -490,12 +508,12 @@
 <script>
   /* ===== 角色表（与选人页一致，外加出招素材） ===== */
   const CHARACTERS = {
-    red:  { name:'炎拳', power:'火', avatar:'assets/avatar-red.png',  portrait:'assets/fighter-red.png',
+    red:  { name:'炎拳', power:'火', avatar:'assets/avatar-red.webp',  portrait:'assets/fighter-red.webp',
             atk:'assets/atk-red.webp', fin:'assets/fin-red.webp', tone:'red',
             seq:['assets/atk-red-01.webp','assets/atk-red-02.webp','assets/atk-red-03.webp','assets/atk-red-04.webp',
                  'assets/atk-red-05.webp','assets/atk-red-06.webp','assets/atk-red-07.webp','assets/atk-red-08.webp'],
             finVid:'assets/fin-red.mp4' },
-    blue: { name:'雷影', power:'电', avatar:'assets/avatar-blue.png', portrait:'assets/fighter-blue.png',
+    blue: { name:'雷影', power:'电', avatar:'assets/avatar-blue.webp', portrait:'assets/fighter-blue.webp',
             atk:'assets/atk-blue.webp', fin:'assets/fin-blue.webp', tone:'blue',
             seq:['assets/atk-blue-01.webp','assets/atk-blue-02.webp','assets/atk-blue-03.webp','assets/atk-blue-04.webp',
                  'assets/atk-blue-05.webp','assets/atk-blue-06.webp','assets/atk-blue-07.webp','assets/atk-blue-08.webp'] }
@@ -632,6 +650,7 @@
     const foe = other(p);
 
     state.locked = true;
+    SFX.ui();
     $('ans'+p).querySelectorAll('.ans').forEach(b=>{ b.disabled = true; });
 
     const rightBtn = [...$('ans'+p).querySelectorAll('.ans')]
@@ -643,6 +662,7 @@
       if(correct){
         playHit(p, foe);
       }else{
+        SFX.wrong();
         healFoe(foe);          // 答错：对方回血
         setTimeout(nextTurn, 620);
       }
@@ -656,6 +676,7 @@
     const gain = state.hp[p] - before;
     renderHp();
     if(gain > 0){
+      SFX.heal();
       floatDamage(p, '+' + gain, true);
       const el = $('pl'+p);
       el.classList.add('heal');
@@ -664,6 +685,105 @@
       floatDamage(p, '满血', true);
     }
   }
+
+  /* ===== 音效：Web Audio 实时合成（拳/剑/重击/回血），不额外下载文件 ===== */
+  const SFX = (()=>{
+    let ctx=null, master=null, noise=null, on=true;
+    function init(){
+      if(ctx) return ctx;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return null;
+      ctx = new AC();
+      master = ctx.createGain(); master.gain.value = .55;
+      master.connect(ctx.destination);
+      const len = Math.floor(ctx.sampleRate * 1.5);
+      noise = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = noise.getChannelData(0);
+      for(let i=0;i<len;i++) d[i] = Math.random()*2-1;
+      return ctx;
+    }
+    function env(g, t0, a, dur, peak){
+      g.gain.setValueAtTime(.0001, t0);
+      g.gain.exponentialRampToValueAtTime(Math.max(.0002,peak), t0 + a);
+      g.gain.exponentialRampToValueAtTime(.0001, t0 + a + dur);
+    }
+    /* 噪声段：做挥空、摩擦、爆裂 */
+    function nz(t0, dur, type, f0, f1, q, peak){
+      const s = ctx.createBufferSource(); s.buffer = noise;
+      const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q||1;
+      f.frequency.setValueAtTime(f0, t0);
+      f.frequency.exponentialRampToValueAtTime(Math.max(60,f1), t0+dur);
+      const g = ctx.createGain(); env(g, t0, .004, dur, peak);
+      s.connect(f); f.connect(g); g.connect(master);
+      s.start(t0); s.stop(t0+dur+.05);
+    }
+    /* 音高段：做低频冲击、金属泛音 */
+    function osc(t0, type, f0, f1, dur, peak, delay){
+      const st = t0 + (delay||0);
+      const o = ctx.createOscillator(); o.type = type;
+      o.frequency.setValueAtTime(f0, st);
+      o.frequency.exponentialRampToValueAtTime(Math.max(20,f1), st+dur);
+      const g = ctx.createGain(); env(g, st, .004, dur, peak);
+      o.connect(g); g.connect(master);
+      o.start(st); o.stop(st+dur+.05);
+    }
+    const T = ()=> ctx ? ctx.currentTime : 0;
+    const api = {
+      unlock(){
+        const c = init(); if(!c) return;
+        if(c.state === 'suspended') c.resume();
+      },
+      mute(v){ on = !v; if(master) master.gain.value = on ? .55 : 0; },
+      isOn(){ return on; },
+      /* 挥空 */
+      whoosh(){ if(!ctx||!on) return; const t=T(); nz(t,.16,'bandpass',2600,700,1.1,.10); },
+      /* 蓄力（终结技起手） */
+      charge(){ if(!ctx||!on) return; const t=T(); osc(t,'sawtooth',180,760,.55,.10); nz(t,.5,'bandpass',700,2600,.9,.07); },
+      /* 命中：拳 = 闷拳，剑 = 金属剑鸣 */
+      hit(tone, big){
+        if(!ctx||!on) return;
+        const t = T();
+        if(tone === 'blue'){
+          // 剑鸣：高频金属泛音 + 尖锐空气切割
+          nz(t,.20,'bandpass',5600,3400,7,.30*(big?1.4:1));
+          osc(t,'triangle',3300,2000,.26,.20*(big?1.4:1));
+          osc(t,'sine',1720,980,.22,.12*(big?1.3:1),.01);
+          if(big){ osc(t,'sine',4700,2600,.5,.10,.03); }
+        }else{
+          // 拳击：低频冲击 + 短促爆裂
+          nz(t,.15,'lowpass',1700,230,.7,.55*(big?1.4:1));
+          osc(t,'sine',160,52,.20,.60*(big?1.4:1));
+          nz(t,.05,'highpass',3200,1900,.6,.18*(big?1.4:1));
+        }
+        if(big){
+          osc(t,'sine',70,32,.75,.55,.02);
+          nz(t,.42,'lowpass',900,120,.6,.30,.02);
+        }
+      },
+      /* 倒地 / KO */
+      ko(){
+        if(!ctx||!on) return; const t=T();
+        osc(t,'sine',62,28,1.1,.55); nz(t,.7,'lowpass',600,90,.5,.24,.02);
+      },
+      /* 回血：上行三音 */
+      heal(){
+        if(!ctx||!on) return; const t=T();
+        [523,659,784,1046].forEach((f,i)=>{
+          const o = ctx.createOscillator(); o.type='triangle';
+          o.frequency.setValueAtTime(f, t+i*.055);
+          const g = ctx.createGain(); env(g, t+i*.055, .01, .26, .12);
+          o.connect(g); g.connect(master); o.start(t+i*.055); o.stop(t+i*.055+.32);
+        });
+      },
+      /* 点按钮 / 答错 */
+      ui(){ if(!ctx||!on) return; const t=T(); osc(t,'square',1200,700,.05,.07); },
+      wrong(){ if(!ctx||!on) return; const t=T(); osc(t,'sawtooth',420,180,.20,.13); osc(t,'sine',210,90,.24,.10,.02); }
+    };
+    return api;
+  })();
+  ['pointerdown','keydown','touchstart'].forEach(ev=>
+    document.addEventListener(ev, ()=> SFX.unlock(), { once:true, passive:true })
+  );
 
   /* ===== 台上原位逐帧出招（不再开全屏插画） ===== */
   const SEQ_T  = [70,70,80,80,110,130,80,70];   // 普攻 8 帧 ≈ 690ms
@@ -756,7 +876,8 @@
     const foeEl = $('pl'+target);
     dashTo(actor, target, 40);
     playStageSeq(actor, c, SEQ_T, null);
-    setTimeout(()=> hitFx(target, c.tone, false), 360);
+    SFX.whoosh();
+    setTimeout(()=>{ SFX.hit(c.tone, false); hitFx(target, c.tone, false); }, 360);
     setTimeout(()=>{
       state.hp[target] = Math.max(0, state.hp[target] - DAMAGE);
       renderHp();
@@ -780,6 +901,7 @@
 
     $('darken').classList.add('on');
     dashTo(actor, loser, 12);
+    SFX.charge();
 
     if(actor === 1){
       const snd = $('finSnd');
@@ -791,6 +913,7 @@
 
     setTimeout(()=>{
       if(c.fin) $('atk'+actor).src = c.fin;          // 收在终结定格
+      SFX.hit(c.tone, true);                          // 终结重击
       hitFx(loser, c.tone, true);
       loserEl.classList.add('hit');
       loserEl.style.transformOrigin = '50% 100%';
@@ -799,6 +922,7 @@
 
     setTimeout(()=>{
       ashBurst();
+      SFX.ko();
       hitFx(loser, c.tone, true);
       loserEl.classList.add('dead');
       loserEl.classList.remove('hit');
@@ -843,11 +967,37 @@
   /* ===== 初始化 ===== */
   state.q[1] = makeQuestion();
   state.q[2] = makeQuestion();
-  /* 预载台上出招帧与终结定格（首帧优先，其余后台加载） */
-  Object.values(CHARACTERS).forEach(c=>{
-    (c.seq||[]).forEach(imgOf);
-    if(c.fin) imgOf(c.fin);
-  });
+  /* 立绘到位再亮台；出招帧等空闲时再预热，不抢首屏带宽 */
+  (function bootAndWarm(){
+    const b = $('boot');
+    const imgs = [$('art1'), $('art2')];
+    let left = imgs.length, closed = false;
+    const done = ()=>{
+      if(closed) return; closed = true;
+      b.classList.add('off');
+      setTimeout(()=> b.remove(), 600);
+    };
+    imgs.forEach(im=>{
+      if(im.complete && im.naturalWidth > 0){ left--; return; }
+      const fin = ()=>{ if(--left <= 0) done(); };
+      im.addEventListener('load', fin, { once:true });
+      im.addEventListener('error', fin, { once:true });
+    });
+    if(left <= 0) done();
+    setTimeout(done, 2600);   // 兜底
+
+    const warm = ()=>{
+      Object.values(CHARACTERS).forEach(c=>{
+        (c.seq||[]).forEach(imgOf);
+        if(c.fin) imgOf(c.fin);
+      });
+    };
+    window.addEventListener('load', ()=>{
+      if('requestIdleCallback' in window) requestIdleCallback(warm, { timeout:2200 });
+      else setTimeout(warm, 800);
+    });
+  })();
+
 
   renderPanel(1);
   renderPanel(2);
