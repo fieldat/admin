@@ -113,6 +113,27 @@
     letter-spacing:.2em;color:#8d86a0;
   }
 
+  /* 声音开关：BGM / 打击音效 / 回合播报 */
+  .snd{display:inline-flex;gap:4px;margin-top:5px}
+  .snd button{
+    display:inline-flex;align-items:center;gap:4px;padding:2px 7px 2px 6px;border-radius:20px;
+    font-family:inherit;font-size:clamp(8px,.72vw,10px);font-weight:900;letter-spacing:.08em;
+    color:#9a93ab;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);
+    cursor:pointer;white-space:nowrap;transition:color .18s,border-color .18s,background .18s;
+  }
+  .snd button i{
+    width:6px;height:6px;border-radius:50%;background:#514c5e;
+    box-shadow:inset 0 0 3px rgba(0,0,0,.8);transition:background .18s,box-shadow .18s;
+  }
+  .snd button.on{color:#ffd23f;border-color:rgba(255,210,63,.55);background:rgba(255,210,63,.10)}
+  .snd button.on i{background:#ffd23f;box-shadow:0 0 8px rgba(255,210,63,.95)}
+  .snd button:active{transform:translateY(1px)}
+  @media (max-height:480px) and (orientation:landscape){
+    .snd{gap:3px;margin-top:3px}
+    .snd button{padding:1px 5px;font-size:8px;border-radius:14px}
+    .snd button i{width:5px;height:5px}
+  }
+
   /* 开场 / 回合横幅 */
   .roundfx{
     position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;
@@ -490,7 +511,13 @@
       </div>
     </div>
 
-    <div class="vs"><b>VS</b><span>BATTLE</span><div class="round-badge" id="roundBadge">ROUND 1 / BO3</div></div>
+    <div class="vs"><b>VS</b><span>BATTLE</span><div class="round-badge" id="roundBadge">ROUND 1 / BO3</div>
+      <div class="snd" id="sndBar">
+        <button class="on" data-k="bgm" type="button"><i></i>BGM</button>
+        <button class="on" data-k="sfx" type="button"><i></i>音效</button>
+        <button class="on" data-k="cue" type="button"><i></i>播报</button>
+      </div>
+    </div>
 
     <div class="fighter right" id="fb2">
       <img class="f-avatar" id="ava2" src="assets/avatar-blue.webp" alt="雷影">
@@ -885,6 +912,19 @@
     }
   }
 
+  /* ===== 声音开关配置（BGM / 打击音效 / 回合播报），记忆在本地 ===== */
+  const SND = {
+    bgm:true, sfx:true, cue:true,
+    load(){
+      try{
+        const s = JSON.parse(localStorage.getItem('wk-snd') || '{}');
+        ['bgm','sfx','cue'].forEach(k=>{ if(typeof s[k] === 'boolean') this[k] = s[k]; });
+      }catch(e){}
+    },
+    save(){ try{ localStorage.setItem('wk-snd', JSON.stringify({bgm:this.bgm, sfx:this.sfx, cue:this.cue})); }catch(e){} }
+  };
+  SND.load();
+
   /* ===== 音效：真实采样（拳/剑）+ Web Audio 合成垫底 ===== */
   const SFX = (()=>{
     let ctx=null, master=null, noise=null, on=true;
@@ -944,7 +984,7 @@
     }
     /* 播报采样（不做随机变调）；缓冲没就绪时现取现放，保证第一回合也一定有声音 */
     function cue(name, vol){
-      if(!ctx || !on) return false;
+      if(!ctx || !on || !SND.cue) return false;
       const v = (vol === undefined ? 1 : vol);
       const start = (b)=>{
         if(!ctx || !on || !b) return;
@@ -958,7 +998,7 @@
     }
     function playSample(tone, big){
       const list = SAMPLES[tone];
-      if(!ctx || !list || !list.length) return false;
+      if(!ctx || !on || !SND.sfx || !list || !list.length) return false;
       const src = ctx.createBufferSource();
       src.buffer = list[Math.floor(Math.random()*list.length)];
       src.playbackRate.value = big ? .90 : (.97 + Math.random()*.07);
@@ -975,6 +1015,7 @@
     }
     /* 噪声段：做挥空、摩擦、爆裂 */
     function nz(t0, dur, type, f0, f1, q, peak){
+      if(!SND.sfx) return;
       const s = ctx.createBufferSource(); s.buffer = noise;
       const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q||1;
       f.frequency.setValueAtTime(f0, t0);
@@ -985,6 +1026,7 @@
     }
     /* 音高段：做低频冲击、金属泛音 */
     function osc(t0, type, f0, f1, dur, peak, delay){
+      if(!SND.sfx) return;
       const st = t0 + (delay||0);
       const o = ctx.createOscillator(); o.type = type;
       o.frequency.setValueAtTime(f0, st);
@@ -1064,6 +1106,58 @@
     document.addEventListener(ev, ()=> SFX.unlock(), { once:true, passive:true })
   );
   SFX.loadSamples();   // 首屏就把拳/剑采样解码好，出招不延迟
+
+  /* ===== 对战页 BGM：拳皇2002 场景曲（136s 已做无缝循环） ===== */
+  const BGM = (()=>{
+    let el = null, timer = 0;
+    const VOL = .32;
+    function node(){
+      if(el) return el;
+      el = new Audio('assets/bgm-battle.mp3?v=1');
+      el.loop = true; el.preload = 'auto'; el.volume = 0;
+      return el;
+    }
+    function ramp(to, ms, done){
+      clearInterval(timer);
+      const a = node();
+      const from = a.volume, t0 = performance.now();
+      timer = setInterval(()=>{
+        const k = Math.min(1, (performance.now() - t0) / ms);
+        a.volume = Math.max(0, Math.min(1, from + (to - from) * k));
+        if(k >= 1){ clearInterval(timer); if(done) done(); }
+      }, 30);
+    }
+    function start(){
+      if(!SND.bgm) return;
+      const a = node();
+      const p = a.play(); if(p && p.catch) p.catch(()=>{});
+      ramp(VOL, 700);
+    }
+    function stop(){
+      if(!el) return;
+      ramp(0, 320, ()=> { if(!SND.bgm && el) el.pause(); });
+    }
+    function apply(){ if(SND.bgm) start(); else stop(); }
+    return { start, stop, apply };
+  })();
+
+  /* 三个声音开关 */
+  (function(){
+    const bar = $('sndBar'); if(!bar) return;
+    Array.prototype.forEach.call(bar.querySelectorAll('button'), b=>{
+      const k = b.dataset.k;
+      b.classList.toggle('on', !!SND[k]);
+      b.addEventListener('click', e=>{
+        e.stopPropagation();
+        SND[k] = !SND[k];
+        b.classList.toggle('on', SND[k]);
+        SND.save();
+        if(k === 'bgm') BGM.apply();
+        else if(k === 'sfx'){ if(SND.sfx) SFX.ui(); }
+        else if(k === 'cue'){ if(SND.cue) SFX.cue('go'); }   // 开播报时试听一句 GO
+      });
+    });
+  })();
 
   /* ===== 台上原位逐帧出招（不再开全屏插画） ===== */
   const SEQ_T  = [70,70,80,80,110,130,80,70];   // 普攻 8 帧 ≈ 690ms
@@ -1320,6 +1414,7 @@
     if(gameStarted) return;
     gameStarted = true;
     SFX.unlock();
+    BGM.apply();          // 点击是用户手势，这里起 BGM 才不会被浏览器拦
     const g = $('gate');
     g.classList.add('off');
     setTimeout(()=> g.remove(), 420);
