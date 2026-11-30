@@ -72,22 +72,31 @@
   .fighter.left .f-name .tag{background:#a3120c}
   .fighter.right .f-name .tag{background:#3a1f76}
 
+  /* 血条：粗描边外框 + 内部高度是框线 2 倍；掉血先甩红条，灰色余量慢慢下落 */
   .hpbar{
-    position:relative;height:clamp(11px,1.5vh,16px);border-radius:6px;
-    background:#17131f;border:1.5px solid rgba(255,255,255,.18);overflow:hidden;
-    box-shadow:inset 0 2px 5px rgba(0,0,0,.6);
+    position:relative;height:clamp(22px,2.7vh,32px);border-radius:3px;
+    background:#2b2733;
+    border:5px solid #1d1926;overflow:hidden;
+    box-shadow:0 0 0 1px rgba(255,255,255,.16), inset 0 0 10px rgba(0,0,0,.75), 0 3px 10px rgba(0,0,0,.5);
   }
-  .hp-fill{position:absolute;top:0;bottom:0;left:0;width:100%;transition:width .4s ease}
-  .fighter.left .hp-fill{background:linear-gradient(90deg,#ff3b30,#ff8a3d);box-shadow:0 0 14px rgba(255,59,48,.5)}
-  .fighter.right .hp-fill{left:auto;right:0;background:linear-gradient(90deg,#8b5cf6,#c084fc);box-shadow:0 0 14px rgba(139,92,246,.5)}
-  .hp-fill::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.28),transparent 55%)}
+  /* 灰色余量：掉血时刻保持旧长度，随后缓慢收回 */
+  .hp-trail{
+    position:absolute;top:0;bottom:0;left:0;width:100%;
+    background:linear-gradient(180deg,#9d97a8 0%,#6f6979 42%,#4a4452 100%);
+    transition:width .9s linear;
+  }
+  .fighter.right .hp-trail{left:auto;right:0}
+  .hp-fill{position:absolute;top:0;bottom:0;left:0;width:100%;transition:width .22s cubic-bezier(.2,.9,.3,1);z-index:1}
+  .fighter.left .hp-fill{background:linear-gradient(180deg,#ff6a4f 0%,#ff3b30 55%,#b3130b 100%);box-shadow:0 0 13px rgba(255,59,48,.55)}
+  .fighter.right .hp-fill{left:auto;right:0;background:linear-gradient(180deg,#c084fc 0%,#8b5cf6 55%,#5a2fa6 100%);box-shadow:0 0 13px rgba(139,92,246,.55)}
+  .hp-fill::after{content:"";position:absolute;inset:0 0 55% 0;background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,0))}
   .hp-num{
-    position:absolute;top:50%;transform:translateY(-50%);
-    font-size:clamp(9px,.85vw,11px);font-weight:900;letter-spacing:.06em;color:#fff;
-    text-shadow:0 1px 3px rgba(0,0,0,.9);
+    position:absolute;top:50%;transform:translateY(-50%);z-index:2;
+    font-size:clamp(11px,1vw,14px);font-weight:900;letter-spacing:.05em;color:#fff;
+    text-shadow:0 1px 3px rgba(0,0,0,.95), 0 0 8px rgba(0,0,0,.8);
   }
-  .fighter.left .hp-num{left:7px}
-  .fighter.right .hp-num{right:7px}
+  .fighter.left .hp-num{left:8px}
+  .fighter.right .hp-num{right:8px}
 
   .vs{flex:1 1 auto;text-align:center;padding:0 8px}
   .vs b{
@@ -381,7 +390,7 @@
     .fighter{width:clamp(120px,20vw,200px)}
     .f-avatar{width:clamp(26px,3.8vh,38px)}
     .f-name{margin-bottom:3px}
-    .hpbar{height:clamp(9px,1.3vh,12px)}
+    .hpbar{height:clamp(18px,2.3vh,22px);border-width:4px}
     .vs b{font-size:clamp(13px,1.7vw,20px)}
 
     .player{height:88%;max-width:42%}
@@ -419,7 +428,8 @@
       <img class="f-avatar" id="ava1" src="assets/avatar-red.webp" alt="炎拳">
       <div class="f-info">
         <div class="f-name"><span class="tag">1P</span><span id="name1">炎拳 · 火</span></div>
-        <div class="hpbar">
+        <div class="hpbar" id="hpbar1">
+          <div class="hp-trail" id="hpTrail1"></div>
           <div class="hp-fill" id="hp1"></div>
           <span class="hp-num" id="hpNum1">100</span>
         </div>
@@ -432,7 +442,8 @@
       <img class="f-avatar" id="ava2" src="assets/avatar-blue.webp" alt="雷影">
       <div class="f-info">
         <div class="f-name"><span id="name2">雷影 · 电</span><span class="tag">2P</span></div>
-        <div class="hpbar">
+        <div class="hpbar" id="hpbar2">
+          <div class="hp-trail" id="hpTrail2"></div>
           <div class="hp-fill" id="hp2"></div>
           <span class="hp-num" id="hpNum2">100</span>
         </div>
@@ -720,10 +731,35 @@
     $('turnTip').textContent = state.turn + 'P 回合 · 答对出招，答错对方回血';
   }
 
+  /* ===== 血条：红条瞬时下掉，灰色余量延迟缓慢跟随 ===== */
+  const trailHp = { 1: MAXHP, 2: MAXHP };
+  const trailTimer = { 1: 0, 2: 0 };
+
   function renderHp(){
     [1,2].forEach(p=>{
-      $('hp'+p).style.width = Math.max(0, state.hp[p]) + '%';
-      $('hpNum'+p).textContent = Math.max(0, state.hp[p]);
+      const v = Math.max(0, state.hp[p]);
+      const bar = $('hp'+p), tr = $('hpTrail'+p);
+      bar.style.width = v + '%';
+      $('hpNum'+p).textContent = v;
+
+      if(v >= trailHp[p]){                       /* 回血：灰条一起抬上去 */
+        clearTimeout(trailTimer[p]);
+        tr.style.transition = 'none';
+        tr.style.width = v + '%';
+        trailHp[p] = v;
+        void tr.offsetWidth;
+        tr.style.transition = 'width .9s linear';
+        return;
+      }
+      clearTimeout(trailTimer[p]);
+      tr.style.transition = 'none';              /* 先把灰条钉在旧血量处 */
+      tr.style.width = trailHp[p] + '%';
+      void tr.offsetWidth;
+      trailTimer[p] = setTimeout(()=>{            /* 停一拍，再慢慢落下去 */
+        tr.style.transition = 'width .9s linear';
+        trailHp[p] = v;
+        tr.style.width = v + '%';
+      }, 420);
     });
   }
 
