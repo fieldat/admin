@@ -1158,11 +1158,15 @@
     let el = null, timer = 0, want = false;
     function node(){
       if(el) return el;
-      el = new Audio('assets/bgm-battle.mp3?v=4');
+      el = new Audio('assets/bgm-battle.mp3?v=5');
       el.loop = true; el.preload = 'auto'; el.volume = 0;
       el.setAttribute('playsinline','');
       el.style.display = 'none';
       document.body.appendChild(el);          /* 挂进 DOM，部分浏览器/WebView 才肯出声 */
+      el.load();                              /* 页面一进来就开始下载，别等点了才开始 */
+      /* 真正出声的那一帧才淡入，避免「先静很久、然后突然响」 */
+      el.addEventListener('playing', ()=>{ if(want) ramp(level(), 700); });
+      el.addEventListener('pause', ()=>{ el.volume = 0; });
       el.addEventListener('canplay', ()=>{ if(want && el.paused) kick(); });
       return el;
     }
@@ -1171,7 +1175,7 @@
       const a = node();
       try{ const p = a.play(); if(p && p.catch) p.catch(()=>{}); }catch(e){}
       /* 被浏览器自动播放策略拦下时，等下一次交互/加载完成再补一次 */
-      setTimeout(()=>{ if(want && a.paused){ try{ const q = a.play(); if(q && q.catch) q.catch(()=>{}); }catch(e){} } }, 1200);
+      setTimeout(()=>{ if(want && a.paused){ try{ const q = a.play(); if(q && q.catch) q.catch(()=>{}); }catch(e){} } }, 900);
     }
     function ramp(to, ms, done){
       clearInterval(timer);
@@ -1185,7 +1189,13 @@
     }
     function start(){
       if(!SND.bgm){ want = false; return; }
-      want = true; kick(); ramp(level(), 600);
+      want = true;
+      kick();
+      /* 兜底：已经在播但音量还是 0（playing 事件没触发）时，700ms 后补淡入 */
+      setTimeout(()=>{
+        const a = el;
+        if(want && a && !a.paused && a.volume < level() - .01) ramp(level(), 700);
+      }, 700);
     }
     function stop(){
       want = false;
@@ -1193,8 +1203,12 @@
       ramp(0, 300, ()=>{ if(!SND.bgm && el) el.pause(); });
     }
     function apply(){ if(SND.bgm) start(); else stop(); }
-    function setVol(){ if(el) el.volume = level(); }
+    function setVol(){
+      if(!el) return;
+      if(!el.paused) ramp(level(), 200);     /* 正在播才实时改音量 */
+    }
     document.addEventListener('pointerdown', ()=>{ if(want && el && el.paused) kick(); }, true);
+    node();      /* 首屏就开始预加载 BGM */
     return { start, stop, apply, setVol };
   })();
 
