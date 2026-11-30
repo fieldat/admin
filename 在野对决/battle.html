@@ -98,6 +98,60 @@
   .fighter.left .hp-num{left:8px}
   .fighter.right .hp-num{right:8px}
 
+  /* 回合胜场标记（小菱形，赢一局点亮一个） */
+  .pips{display:inline-flex;gap:5px;margin:0 6px;vertical-align:middle}
+  .pips i{
+    display:block;width:9px;height:9px;transform:rotate(45deg);
+    background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);
+    box-shadow:inset 0 0 4px rgba(0,0,0,.6);transition:background .2s,box-shadow .2s;
+  }
+  .fighter.left .pips i.on{background:linear-gradient(180deg,#ff8a3d,#ff3b30);border-color:rgba(255,90,60,.95);box-shadow:0 0 10px rgba(255,59,48,.9)}
+  .fighter.right .pips i.on{background:linear-gradient(180deg,#c084fc,#8b5cf6);border-color:rgba(185,135,255,.95);box-shadow:0 0 10px rgba(139,92,246,.9)}
+
+  .round-badge{
+    display:block;margin-top:3px;font-size:clamp(9px,.85vw,12px);font-weight:800;
+    letter-spacing:.2em;color:#8d86a0;
+  }
+
+  /* 开场 / 回合横幅 */
+  .roundfx{
+    position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;
+    pointer-events:none;opacity:0;transition:opacity .16s;
+  }
+  .roundfx.show{opacity:1}
+  .roundfx span{
+    font-size:clamp(46px,10.5vw,140px);font-weight:900;font-style:italic;letter-spacing:.06em;
+    color:#ffd23f;-webkit-text-stroke:3px #2a0e00;
+    text-shadow:0 0 44px rgba(255,170,60,.65), 0 9px 0 rgba(0,0,0,.45);
+    animation:roundPop .46s cubic-bezier(.2,1.5,.4,1);
+  }
+  .roundfx span.ko{
+    color:#ff3b30;-webkit-text-stroke:3px #240000;
+    text-shadow:0 0 48px rgba(255,60,40,.75), 0 9px 0 rgba(0,0,0,.45);
+  }
+  .roundfx span.go{color:#fff;-webkit-text-stroke:3px #3a1a00;text-shadow:0 0 52px rgba(255,225,120,.9), 0 9px 0 rgba(0,0,0,.45)}
+  @keyframes roundPop{
+    0%{transform:scale(.5);opacity:0}
+    55%{transform:scale(1.09);opacity:1}
+    100%{transform:scale(1);opacity:1}
+  }
+
+  /* 点击开始（顺便解锁音频） */
+  .gate{
+    position:fixed;inset:0;z-index:11;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:14px;cursor:pointer;
+    background:rgba(6,4,10,.9);backdrop-filter:blur(3px);transition:opacity .32s;
+  }
+  .gate.off{opacity:0;pointer-events:none}
+  .gate .t{
+    font-size:clamp(28px,4.6vw,60px);font-weight:900;font-style:italic;letter-spacing:.16em;
+    color:#ffd23f;text-shadow:0 0 34px rgba(255,210,63,.55), 0 5px 0 #4a2c05;
+    animation:gateBlink 1.15s steps(2,end) infinite;
+  }
+  .gate .s{font-size:clamp(11px,1.05vw,14px);letter-spacing:.18em;color:#9b93ad}
+  .gate .hint{margin-top:6px;font-size:11px;letter-spacing:.1em;color:#5f596e}
+  @keyframes gateBlink{0%,49%{opacity:1}50%,100%{opacity:.3}}
+
   .vs{flex:1 1 auto;text-align:center;padding:0 8px}
   .vs b{
     display:block;font-size:clamp(15px,1.9vw,25px);font-weight:900;font-style:italic;
@@ -427,7 +481,7 @@
     <div class="fighter left" id="fb1">
       <img class="f-avatar" id="ava1" src="assets/avatar-red.webp" alt="炎拳">
       <div class="f-info">
-        <div class="f-name"><span class="tag">1P</span><span id="name1">炎拳 · 火</span></div>
+        <div class="f-name"><span class="tag">1P</span><span id="name1">炎拳 · 火</span><span class="pips" id="pips1"><i></i><i></i></span></div>
         <div class="hpbar" id="hpbar1">
           <div class="hp-trail" id="hpTrail1"></div>
           <div class="hp-fill" id="hp1"></div>
@@ -436,12 +490,12 @@
       </div>
     </div>
 
-    <div class="vs"><b>VS</b><span>BATTLE</span></div>
+    <div class="vs"><b>VS</b><span>BATTLE</span><div class="round-badge" id="roundBadge">ROUND 1 / BO3</div></div>
 
     <div class="fighter right" id="fb2">
       <img class="f-avatar" id="ava2" src="assets/avatar-blue.webp" alt="雷影">
       <div class="f-info">
-        <div class="f-name"><span id="name2">雷影 · 电</span><span class="tag">2P</span></div>
+        <div class="f-name"><span class="pips" id="pips2"><i></i><i></i></span><span id="name2">雷影 · 电</span><span class="tag">2P</span></div>
         <div class="hpbar" id="hpbar2">
           <div class="hp-trail" id="hpTrail2"></div>
           <div class="hp-fill" id="hp2"></div>
@@ -506,12 +560,22 @@
   <div class="fx-flash" id="fxFlash"></div>
 </div>
 
+<!-- 回合横幅 -->
+<div class="roundfx" id="roundFx"><span id="roundFxText">ROUND 1</span></div>
+
+<!-- 点击开始（解锁音频） -->
+<div class="gate" id="gate">
+  <div class="t">PRESS START</div>
+  <div class="s">点击屏幕 · 三局两胜</div>
+  <div class="hint">先赢两局者获胜</div>
+</div>
+
 <!-- 结束 -->
 <div class="over" id="over">
   <h2 id="overTitle">1P 获胜</h2>
   <p id="overSub">KO</p>
   <div class="btns">
-    <button id="again">再来一局</button>
+    <button id="again">再来一场</button>
     <a href="select.html">返回选人</a>
   </div>
 </div>
@@ -646,8 +710,11 @@
     hp: { 1: MAXHP, 2: MAXHP },
     turn: 1,
     q: { 1:null, 2:null },
-    locked: false
+    locked: true
   };
+  /* 三局两胜：先赢两回合者取得比赛 */
+  const match = { round: 1, win: { 1:0, 2:0 } };
+  let gameStarted = false;
 
   const $ = id => document.getElementById(id);
   const other = p => p === 1 ? 2 : 1;
@@ -826,6 +893,16 @@
       red:  ['assets/sfx-hit-red.mp3'],
       blue: ['assets/sfx-hit-blue-1.mp3','assets/sfx-hit-blue-2.mp3','assets/sfx-hit-blue-3.mp3']
     };
+    /* 拳皇98 播报： K.O. / READY / GO! / ROUND 1-3 */
+    const CUES = {};
+    const CUES_SRC = {
+      ko:'assets/sfx-ko.mp3',
+      ready:'assets/sfx-ready.mp3',
+      go:'assets/sfx-go.mp3',
+      round1:'assets/sfx-round1.mp3',
+      round2:'assets/sfx-round2.mp3',
+      round3:'assets/sfx-round3.mp3'
+    };
     function init(){
       if(ctx) return ctx;
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -839,7 +916,7 @@
       for(let i=0;i<len;i++) d[i] = Math.random()*2-1;
       return ctx;
     }
-    /* 预解码真实采样：拳击/殴打、挥剑 */
+    /* 预解码真实采样：拳击/殴打、挥剑 + 拳皇播报 */
     function loadSamples(){
       const c = init(); if(!c) return;
       Object.keys(SAMPLE_SRC).forEach(k=>{
@@ -850,6 +927,21 @@
             .catch(()=>{});
         });
       });
+      Object.keys(CUES_SRC).forEach(k=>{
+        fetch(CUES_SRC[k]).then(r=> r.arrayBuffer())
+          .then(ab=> new Promise((res,rej)=> c.decodeAudioData(ab, res, rej)))
+          .then(buf=> CUES[k] = buf)
+          .catch(()=>{});
+      });
+    }
+    /* 播报采样（不做随机变调） */
+    function cue(name, vol){
+      if(!ctx || !on) return false;
+      const b = CUES[name]; if(!b) return false;
+      const src = ctx.createBufferSource(); src.buffer = b;
+      const g = ctx.createGain(); g.gain.value = (vol === undefined ? 1 : vol);
+      src.connect(g); g.connect(master); src.start();
+      return true;
     }
     function playSample(tone, big){
       const list = SAMPLES[tone];
@@ -949,7 +1041,8 @@
       ui(){ if(!ctx||!on) return; const t=T(); osc(t,'square',1200,700,.05,.07); },
       wrong(){ if(!ctx||!on) return; const t=T(); osc(t,'sawtooth',420,180,.20,.13); osc(t,'sine',210,90,.24,.10,.02); },
       loadSamples,
-      stat(){ return { red: SAMPLES.red.length, blue: SAMPLES.blue.length }; }
+      cue,
+      stat(){ return { red: SAMPLES.red.length, blue: SAMPLES.blue.length, cues: Object.keys(CUES).length }; }
     };
     return api;
   })();
@@ -1061,7 +1154,7 @@
     setTimeout(()=>{
       dashBack(actor);
       showAtk(actor, false);
-      if(state.hp[target] <= 0){ setTimeout(()=> playFinal(actor, ()=> endGame(actor)), 240); }
+      if(state.hp[target] <= 0){ setTimeout(()=> playFinal(actor, ()=> roundEnd(actor)), 240); }
       else setTimeout(nextTurn, 200);
     }, 920);
   }
@@ -1095,7 +1188,10 @@
 
     setTimeout(()=>{
       ashBurst();
-      SFX.ko();
+      SFX.ko();              // 合成低频垫底
+      SFX.cue('ko');         // 拳皇98 原版 K.O. 播报
+      showBanner('K.O.', 'ko');
+      setTimeout(hideBanner, 1100);
       hitFx(loser, c.tone, true);
       loserEl.classList.add('dead');
       loserEl.classList.remove('hit');
@@ -1127,15 +1223,95 @@
     }, 300);
   }
 
-  /* ===== 结束 ===== */
-  function endGame(winner){
-    const c = pick[winner];
-    $('overTitle').textContent = winner + 'P 获胜';
-    $('overSub').textContent = c.name + ' · ' + c.power + '  KO！';
-    $('over').classList.add('show');
+  /* ===== 三局两胜 ===== */
+  function showBanner(text, kind){
+    const fx = $('roundFx'), tx = $('roundFxText');
+    tx.textContent = text;
+    tx.className = kind || '';
+    fx.classList.add('show');
+    tx.style.animation = 'none'; void tx.offsetWidth; tx.style.animation = '';
+  }
+  function hideBanner(){ $('roundFx').classList.remove('show'); }
+
+  function renderPips(){
+    [1,2].forEach(p=>{
+      const box = $('pips'+p);
+      Array.prototype.forEach.call(box.children, (el,i)=> el.classList.toggle('on', i < match.win[p]));
+    });
+    $('roundBadge').textContent = 'ROUND ' + match.round + ' / BO3';
+  }
+
+  /* 新一回合：血条清零、站位复位、双方换新题，然后 ROUND → READY → GO */
+  function startRound(n){
+    match.round = Math.min(3, n);
+    [1,2].forEach(p=>{
+      state.hp[p] = MAXHP;
+      trailHp[p] = MAXHP;
+      const tr = $('hpTrail'+p), bar = $('hp'+p), el = $('pl'+p);
+      tr.style.transition = 'none'; tr.style.width = '100%';
+      bar.style.transition = 'none'; bar.style.width = '100%';
+      void bar.offsetWidth;
+      tr.style.transition = ''; bar.style.transition = '';
+      el.classList.remove('dead','hit','heal');
+      el.style.transform = ''; el.style.transformOrigin = '';
+      showAtk(p, false);
+      $('hpNum'+p).textContent = MAXHP;
+    });
+    $('darken').classList.remove('on');
+    $('ashLayer').innerHTML = '';
+
+    state.turn = 1;
+    state.q[1] = makeQuestion();
+    state.q[2] = makeQuestion();
+    renderPanel(1); renderPanel(2);
+    renderPips();
+    renderHp();
     state.locked = true;
     renderTurn();
+    $('turnTip').textContent = 'ROUND ' + match.round;
+
+    showBanner('ROUND ' + match.round);
+    SFX.cue('round' + match.round);
+    setTimeout(()=>{ showBanner('READY'); SFX.cue('ready'); }, 1600);
+    setTimeout(()=>{ showBanner('GO!', 'go'); SFX.cue('go'); flashNow(); }, 2900);
+    setTimeout(()=>{
+      hideBanner();
+      state.locked = false;
+      renderTurn();
+    }, 3850);
   }
+
+  function roundEnd(winner){
+    state.locked = true;
+    match.win[winner]++;
+    renderPips();
+    $('turnTip').textContent = winner + 'P 拿下第 ' + match.round + ' 回合';
+    if(match.win[winner] >= 2){
+      setTimeout(()=> matchOver(winner), 1200);
+    }else{
+      setTimeout(()=> startRound(match.round + 1), 1500);
+    }
+  }
+
+  function matchOver(winner){
+    const c = pick[winner];
+    $('overTitle').textContent = winner + 'P 获胜';
+    $('overSub').textContent = c.name + ' · ' + c.power + '　三局两胜 ' + match.win[1] + ' : ' + match.win[2];
+    $('over').classList.add('show');
+  }
+
+  /* ===== 开局：点一下才开始（顺便解锁音频，让播报能出声） ===== */
+  function beginMatch(){
+    if(gameStarted) return;
+    gameStarted = true;
+    SFX.unlock();
+    const g = $('gate');
+    g.classList.add('off');
+    setTimeout(()=> g.remove(), 420);
+    setTimeout(()=> startRound(1), 90);
+  }
+  $('gate').addEventListener('click', beginMatch);
+  document.addEventListener('keydown', ()=>{ if(!gameStarted) beginMatch(); });
 
   /* ===== 初始化 ===== */
   state.q[1] = makeQuestion();
@@ -1175,6 +1351,7 @@
   renderPanel(1);
   renderPanel(2);
   renderHp();
+  renderPips();
   renderTurn();
 
   $('again').addEventListener('click', ()=>{
