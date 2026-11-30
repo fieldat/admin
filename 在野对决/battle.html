@@ -896,12 +896,13 @@
     /* 拳皇98 播报： K.O. / READY / GO! / ROUND 1-3 */
     const CUES = {};
     const CUES_SRC = {
-      ko:'assets/sfx-ko.mp3',
-      ready:'assets/sfx-ready.mp3',
-      go:'assets/sfx-go.mp3',
-      round1:'assets/sfx-round1.mp3',
-      round2:'assets/sfx-round2.mp3',
-      round3:'assets/sfx-round3.mp3'
+      ko:'assets/sfx-ko.mp3?v=3',
+      ready:'assets/sfx-ready.mp3?v=3',
+      go:'assets/sfx-go.mp3?v=3',
+      readygo:'assets/sfx-ready-go.mp3?v=3',   /* READY 与 GO 的完整原音，5.04s 一段不切 */
+      round1:'assets/sfx-round1.mp3?v=3',
+      round2:'assets/sfx-round2.mp3?v=3',
+      round3:'assets/sfx-round3.mp3?v=3'
     };
     function init(){
       if(ctx) return ctx;
@@ -1271,14 +1272,17 @@
     $('turnTip').textContent = 'ROUND ' + match.round;
 
     showBanner('ROUND ' + match.round);
-    SFX.cue('round' + match.round);
-    setTimeout(()=>{ showBanner('READY'); SFX.cue('ready'); }, 1600);
-    setTimeout(()=>{ showBanner('GO!', 'go'); SFX.cue('go'); flashNow(); }, 2900);
+    SFX.cue('round' + match.round);                       /* 0s   ROUND n（1.6s 完整原音） */
+    setTimeout(()=>{                                       /* 1.5s  READY…GO 整段 5.04s 原音，不切分 */
+      SFX.cue('readygo');
+      showBanner('READY');
+    }, 1500);
+    setTimeout(()=>{ showBanner('GO!', 'go'); flashNow(); }, 4820);  /* 1.5+3.32s = GO 原声同步 */
     setTimeout(()=>{
       hideBanner();
       state.locked = false;
       renderTurn();
-    }, 3850);
+    }, 5700);
   }
 
   function roundEnd(winner){
