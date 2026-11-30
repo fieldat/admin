@@ -1055,6 +1055,7 @@
       wrong(){ if(!ctx||!on) return; const t=T(); osc(t,'sawtooth',420,180,.20,.13); osc(t,'sine',210,90,.24,.10,.02); },
       loadSamples,
       cue,
+      preload(name){ return ensureCue(name); },
       stat(){ return { red: SAMPLES.red.length, blue: SAMPLES.blue.length, cues: Object.keys(CUES).length }; }
     };
     return api;
@@ -1203,8 +1204,8 @@
       ashBurst();
       SFX.ko();              // 合成低频垫底
       SFX.cue('ko');         // 拳皇98 原版 K.O. 播报
-      showBanner('K.O.', 'ko');
-      setTimeout(hideBanner, 1100);
+      setTimeout(()=> showBanner('K.O.', 'ko'), 70);   // 原声 0.07s 才出口，字幕跟着声音走
+      setTimeout(hideBanner, 1150);
       hitFx(loser, c.tone, true);
       loserEl.classList.add('dead');
       loserEl.classList.remove('hit');
@@ -1283,18 +1284,16 @@
     renderTurn();
     $('turnTip').textContent = 'ROUND ' + match.round;
 
-    showBanner('ROUND ' + match.round);
-    SFX.cue('round' + match.round);                       /* 0s   ROUND n（1.6s 完整原音） */
-    setTimeout(()=>{                                       /* 1.5s  READY…GO 整段 5.04s 原音，不切分 */
-      SFX.cue('readygo');
-      showBanner('READY');
-    }, 1500);
-    setTimeout(()=>{ showBanner('GO!', 'go'); flashNow(); }, 4820);  /* 1.5+3.32s = GO 原声同步 */
-    setTimeout(()=>{
+    showBanner('ROUND ' + match.round);                  /* 字幕 0s，声音 0.04–0.07s 起 */
+    SFX.cue('round' + match.round);
+    setTimeout(()=> SFX.cue('readygo'), 900);             /* 0.90s 起播 5.04s 原音：READY 在 +0.92s、GO 在 +3.32s */
+    setTimeout(()=> showBanner('READY'), 1820);           /* 0.90+0.92 = 1.82s，与 READY 出声同一帧 */
+    setTimeout(()=>{ showBanner('GO!', 'go'); flashNow(); }, 4220);  /* 0.90+3.32 = 4.22s，与 GO 出声同一帧 */
+    setTimeout(()=>{                                      /* GO 念完（0.90+4.05）后解锁 */
       hideBanner();
       state.locked = false;
       renderTurn();
-    }, 5700);
+    }, 5000);
   }
 
   function roundEnd(winner){
@@ -1324,7 +1323,12 @@
     const g = $('gate');
     g.classList.add('off');
     setTimeout(()=> g.remove(), 420);
-    setTimeout(()=> startRound(1), 90);
+    /* 先把第一回合要用的播报解码好再开打，避免字幕先出、声音后到 */
+    const need = ['round1','round2','round3','readygo','ko'].map(n=> SFX.preload(n));
+    Promise.race([
+      Promise.all(need),
+      new Promise(r=> setTimeout(r, 700))
+    ]).then(()=> startRound(1));
   }
   $('gate').addEventListener('click', beginMatch);
   document.addEventListener('keydown', ()=>{ if(!gameStarted) beginMatch(); });
