@@ -225,11 +225,27 @@
     .go{width:clamp(190px,30vw,320px)}
     .hint{display:none}
   }
+
+  /* 选人界面 BGM 开关 */
+  .bgm-btn{
+    position:fixed;right:14px;bottom:14px;z-index:30;
+    width:34px;height:34px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    background:rgba(10,8,14,.62);border:1px solid rgba(255,255,255,.22);
+    color:#ffd23f;font-size:15px;line-height:1;cursor:pointer;
+    backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+    transition:color .2s,border-color .2s,transform .15s;
+    font-family:inherit;
+  }
+  .bgm-btn:hover{transform:scale(1.06);border-color:rgba(255,210,63,.6)}
+  .bgm-btn.off{color:#6d6779;border-color:rgba(255,255,255,.12)}
 </style>
 </head>
 <body>
 
 <div class="bg"><div class="far"></div></div>
+
+<button class="bgm-btn" id="bgmBtn" aria-label="背景音乐开关" title="背景音乐">♪</button>
 
 <div class="wrap">
 
@@ -391,6 +407,70 @@
 
   buildGrid();
   render();
+
+  /* ===== 选人界面 BGM：拳皇历代选人曲，无缝循环 ===== */
+  (function BGM(){
+    const btn = document.getElementById('bgmBtn');
+    let ctx=null, gain=null, src=null, ready=null, want=true, playing=false;
+    const VOL = .40;
+
+    function boot(){
+      if(ready) return ready;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC){ btn.classList.add('off'); return Promise.reject(); }
+      ready = (async ()=>{
+        ctx = new AC();
+        gain = ctx.createGain();
+        gain.gain.value = .0001;
+        gain.connect(ctx.destination);
+        const ab = await fetch('assets/bgm-select.mp3').then(r=> r.arrayBuffer());
+        const buf = await new Promise((res,rej)=> ctx.decodeAudioData(ab, res, rej));
+        src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        src.connect(gain);
+        src.start(0);
+      })();
+      return ready;
+    }
+
+    function play(){
+      if(!want) return;
+      boot().then(()=>{
+        if(!ctx) return;
+        if(ctx.state === 'suspended') ctx.resume();
+        playing = true;
+        const t = ctx.currentTime;
+        gain.gain.cancelScheduledValues(t);
+        gain.gain.setValueAtTime(Math.max(.0001, gain.gain.value), t);
+        gain.gain.exponentialRampToValueAtTime(VOL, t + 1.6);
+        btn.classList.remove('off');
+      }).catch(()=>{});
+    }
+    function mute(){
+      want = false;
+      playing = false;
+      btn.classList.add('off');
+      if(!ctx || !gain) return;
+      const t = ctx.currentTime;
+      gain.gain.cancelScheduledValues(t);
+      gain.gain.setValueAtTime(Math.max(.0001, gain.gain.value), t);
+      gain.gain.exponentialRampToValueAtTime(.0001, t + .3);
+    }
+
+    btn.addEventListener('click', e=>{
+      e.stopPropagation();
+      if(want){ mute(); }
+      else { want = true; play(); }
+    });
+
+    /* 自动播放被拦时，第一次触摸/按键即起播 */
+    ['pointerdown','keydown','touchstart'].forEach(ev=>
+      document.addEventListener(ev, ()=>{ if(want && !playing) play(); }, { passive:true })
+    );
+
+    play();
+  })();
 </script>
 
 </body>
