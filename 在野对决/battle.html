@@ -686,9 +686,14 @@
     }
   }
 
-  /* ===== 音效：Web Audio 实时合成（拳/剑/重击/回血），不额外下载文件 ===== */
+  /* ===== 音效：真实采样（拳/剑）+ Web Audio 合成垫底 ===== */
   const SFX = (()=>{
     let ctx=null, master=null, noise=null, on=true;
+    const SAMPLES = { red:[], blue:[] };
+    const SAMPLE_SRC = {
+      red:  ['assets/sfx-hit-red.mp3'],
+      blue: ['assets/sfx-hit-blue-1.mp3','assets/sfx-hit-blue-2.mp3','assets/sfx-hit-blue-3.mp3']
+    };
     function init(){
       if(ctx) return ctx;
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -701,6 +706,30 @@
       const d = noise.getChannelData(0);
       for(let i=0;i<len;i++) d[i] = Math.random()*2-1;
       return ctx;
+    }
+    /* 预解码真实采样：拳击/殴打、挥剑 */
+    function loadSamples(){
+      const c = init(); if(!c) return;
+      Object.keys(SAMPLE_SRC).forEach(k=>{
+        SAMPLE_SRC[k].forEach(url=>{
+          fetch(url).then(r=> r.arrayBuffer())
+            .then(ab=> new Promise((res,rej)=> c.decodeAudioData(ab, res, rej)))
+            .then(buf=> SAMPLES[k].push(buf))
+            .catch(()=>{});
+        });
+      });
+    }
+    function playSample(tone, big){
+      const list = SAMPLES[tone];
+      if(!ctx || !list || !list.length) return false;
+      const src = ctx.createBufferSource();
+      src.buffer = list[Math.floor(Math.random()*list.length)];
+      src.playbackRate.value = big ? .90 : (.97 + Math.random()*.07);
+      const g = ctx.createGain();
+      g.gain.value = big ? 1.05 : .85;
+      src.connect(g); g.connect(master);
+      src.start();
+      return true;
     }
     function env(g, t0, a, dur, peak){
       g.gain.setValueAtTime(.0001, t0);
@@ -739,10 +768,19 @@
       whoosh(){ if(!ctx||!on) return; const t=T(); nz(t,.16,'bandpass',2600,700,1.1,.10); },
       /* 蓄力（终结技起手） */
       charge(){ if(!ctx||!on) return; const t=T(); osc(t,'sawtooth',180,760,.55,.10); nz(t,.5,'bandpass',700,2600,.9,.07); },
-      /* 命中：拳 = 闷拳，剑 = 金属剑鸣 */
+      /* 命中：优先真实采样（拳/剑），再叠低频冲击补厚度 */
       hit(tone, big){
         if(!ctx||!on) return;
         const t = T();
+        const real = playSample(tone, big);
+        if(real){
+          osc(t,'sine',150,48, big?.5:.20, big?.42:.20);
+          if(big){
+            osc(t,'sine',68,30,.8,.48,.02);
+            nz(t,.40,'lowpass',900,120,.6,.20,.02);
+          }
+          return;
+        }
         if(tone === 'blue'){
           // 剑鸣：高频金属泛音 + 尖锐空气切割
           nz(t,.20,'bandpass',5600,3400,7,.30*(big?1.4:1));
@@ -777,13 +815,16 @@
       },
       /* 点按钮 / 答错 */
       ui(){ if(!ctx||!on) return; const t=T(); osc(t,'square',1200,700,.05,.07); },
-      wrong(){ if(!ctx||!on) return; const t=T(); osc(t,'sawtooth',420,180,.20,.13); osc(t,'sine',210,90,.24,.10,.02); }
+      wrong(){ if(!ctx||!on) return; const t=T(); osc(t,'sawtooth',420,180,.20,.13); osc(t,'sine',210,90,.24,.10,.02); },
+      loadSamples,
+      stat(){ return { red: SAMPLES.red.length, blue: SAMPLES.blue.length }; }
     };
     return api;
   })();
   ['pointerdown','keydown','touchstart'].forEach(ev=>
     document.addEventListener(ev, ()=> SFX.unlock(), { once:true, passive:true })
   );
+  SFX.loadSamples();   // 首屏就把拳/剑采样解码好，出招不延迟
 
   /* ===== 台上原位逐帧出招（不再开全屏插画） ===== */
   const SEQ_T  = [70,70,80,80,110,130,80,70];   // 普攻 8 帧 ≈ 690ms
