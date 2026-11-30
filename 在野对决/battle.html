@@ -140,6 +140,11 @@
   @keyframes impactPop{0%{opacity:.95;transform:scale(.28)}100%{opacity:0;transform:scale(2.3)}}
   .player.dim{filter:brightness(.55) saturate(.35)}
   .player.dead{opacity:.62;filter:grayscale(.6) brightness(.78);transform-origin:50% 100%}
+  .player.heal{animation:healGlow .5s ease}
+  @keyframes healGlow{
+    0%,100%{filter:none}
+    40%{filter:brightness(1.25) drop-shadow(0 0 26px rgba(70,255,150,.9)) saturate(1.2)}
+  }
   .player.hit{animation:hitShake .35s ease}
   @keyframes hitShake{
     0%,100%{transform:translateX(0)}
@@ -163,6 +168,9 @@
   }
 
   /* 飘字伤害 */
+  .dmg.heal{
+    color:#5cff9d;text-shadow:0 0 14px rgba(60,255,150,.85),0 3px 6px rgba(0,0,0,.9);
+  }
   .dmg{
     position:absolute;font-size:clamp(18px,2vw,28px);font-weight:900;color:#ff4a35;
     text-shadow:0 0 14px rgba(255,60,40,.8),0 3px 6px rgba(0,0,0,.9);
@@ -203,8 +211,9 @@
   .panel.off .p-state{color:#6d6779}
 
   .q-word{
-    font-size:clamp(19px,2.3vw,30px);font-weight:900;letter-spacing:.04em;color:#fff;
-    text-shadow:0 0 14px rgba(255,255,255,.15);line-height:1.1;
+    font-size:clamp(13px,1.55vw,20px);font-weight:800;letter-spacing:.01em;color:#fff;
+    text-shadow:0 0 14px rgba(255,255,255,.15);line-height:1.38;
+    display:flex;align-items:center;min-height:2.6em;
   }
   .q-ask{font-size:clamp(10px,.9vw,12px);color:#9c96a9;letter-spacing:.06em;margin-top:-3px}
 
@@ -368,10 +377,10 @@
     .arena{gap:10px;padding:.5vh 2vw .8vh;height:auto;max-height:34vh}
     .panel{gap:5px;padding:8px 10px;border-radius:11px}
     .p-head{gap:6px}
-    .q-word{font-size:clamp(14px,1.8vw,22px)}
+    .q-word{font-size:clamp(11px,1.35vw,15px);min-height:2.4em;line-height:1.3}
     .q-ask{display:none}
-    .answers{gap:6px;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr}
-    .ans{padding:7px 8px;gap:6px;font-size:clamp(10px,1vw,13px);border-radius:9px}
+    .answers{gap:6px;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,1fr)}
+    .ans{padding:6px 8px;gap:5px;font-size:clamp(10px,1vw,12.5px);border-radius:9px;line-height:1.2}
     .ans .key{width:16px;height:16px;font-size:10px;border-radius:5px}
     .p-tag{font-size:9px;padding:1px 7px}
     .p-state{font-size:9px}
@@ -438,8 +447,8 @@
         <span class="p-tag">1P</span>
         <span class="p-state" id="state1">答题中</span>
       </div>
-      <div class="q-word" id="word1">neighbor</div>
-      <div class="q-ask">选择正确的中文意思</div>
+      <div class="q-word" id="word1">下列物理量中，属于矢量的是</div>
+      <div class="q-ask">高中物理 · 必修一</div>
       <div class="answers" id="ans1"></div>
     </div>
 
@@ -448,8 +457,8 @@
         <span class="p-tag">2P</span>
         <span class="p-state" id="state2">等待回合</span>
       </div>
-      <div class="q-word" id="word2">stimulate</div>
-      <div class="q-ask">选择正确的中文意思</div>
+      <div class="q-word" id="word2">匀变速直线运动的速度公式是</div>
+      <div class="q-ask">高中物理 · 必修一</div>
       <div class="answers" id="ans2"></div>
     </div>
   </section>
@@ -496,22 +505,46 @@
   const pick = { 1: CHARACTERS[qs.get('p1')] || CHARACTERS.red,
                  2: CHARACTERS[qs.get('p2')] || CHARACTERS.blue };
 
-  /* ===== 示例词库（后续替换成导入词库） ===== */
-  const WORDS = [
-    { w:'neighbor',  right:'邻居' },
-    { w:'stimulate', right:'刺激' },
-    { w:'temporary', right:'暂时的' },
-    { w:'destiny',   right:'命运' },
-    { w:'bare',      right:'裸露的' },
-    { w:'fellow',    right:'同伴' },
-    { w:'harvest',   right:'收获' },
-    { w:'urgent',    right:'紧急的' }
+  /* ===== 题库：高中物理（人教版必修第一册 · 基础题） ===== */
+  const QBANK = [
+    { q:'下列物理量中，属于矢量的是', o:['位移','路程','时间','质量'], a:0 },
+    { q:'物体以 5 m/s 做匀速直线运动，2 s 内的位移是', o:['10 m','2.5 m','5 m','20 m'], a:0 },
+    { q:'加速度的定义式是', o:['a=Δv/Δt','a=v/t','a=F/m','a=s/t'], a:0 },
+    { q:'自由落体运动的特点是', o:['初速为零、只受重力','初速为零、受重力和空气阻力','初速不为零、只受重力','匀速下落'], a:0 },
+    { q:'通常取重力加速度 g 的大小为', o:['9.8 m/s²','8.9 m/s²','10.8 m/s²','9.8 m/s'], a:0 },
+    { q:'由静止开始做匀加速运动，a=2 m/s²，3 s 末速度是', o:['6 m/s','2 m/s','3 m/s','1.5 m/s'], a:0 },
+    { q:'位移—时间图像中，图线的斜率表示', o:['速度','加速度','位移','时间'], a:0 },
+    { q:'速度—时间图像中，图线与时间轴围成的面积表示', o:['位移','速度','加速度','路程的平方'], a:0 },
+    { q:'匀变速直线运动的速度公式是', o:['v=v₀+at','v=v₀t+a','v=at²','v=v₀−at²'], a:0 },
+    { q:'匀变速直线运动的位移公式是', o:['x=v₀t+½at²','x=v₀t','x=½at','x=v₀+at'], a:0 },
+    { q:'两个力大小 3 N 和 4 N，夹角 90°，合力大小是', o:['5 N','7 N','1 N','12 N'], a:0 },
+    { q:'放在水平桌面上的书受到的支持力，施力物体是', o:['桌面','书','地球','空气'], a:0 },
+    { q:'关于惯性，下列说法正确的是', o:['质量越大，惯性越大','速度越大，惯性越大','静止的物体没有惯性','惯性是一种力'], a:0 },
+    { q:'牛顿第一定律表明', o:['力是改变运动状态的原因','力是维持运动的原因','物体不受力就不动','力越大速度越大'], a:0 },
+    { q:'牛顿第二定律的表达式是', o:['F=ma','F=mv','F=m/a','F=ma²'], a:0 },
+    { q:'作用力与反作用力的关系是', o:['大小相等、方向相反、作用在两物体上','大小相等、方向相同、作用在同一物体上','大小不等、方向相反、作用在同一物体上','大小相等、方向相反、作用在同一物体上'], a:0 },
+    { q:'电梯加速上升时，人对地板的压力', o:['大于人的重力','小于人的重力','等于人的重力','等于零'], a:0 },
+    { q:'电梯加速下降时，人对地板的压力', o:['小于人的重力','大于人的重力','等于人的重力','先大后小'], a:0 },
+    { q:'滑动摩擦力的方向总是', o:['与相对运动方向相反','与运动方向相同','与重力方向相同','与支持力方向相同'], a:0 },
+    { q:'质量为 m 的物体静止在倾角 θ 的斜面上，重力沿斜面方向的分力是', o:['mg sinθ','mg cosθ','mg tanθ','mg'], a:0 },
+    { q:'可以把物体看作质点的条件是', o:['大小和形状对研究问题影响可忽略','物体一定很小','物体一定很轻','物体做直线运动'], a:0 },
+    { q:'平均速度等于', o:['位移与时间的比值','路程与时间的比值','速度的平均值','末速度的一半'], a:0 },
+    { q:'瞬时速度指的是', o:['某一时刻或某一位置的速度','一段时间的速度','最大速度','平均速度'], a:0 },
+    { q:'物体从 20 m 高处自由下落，g 取 10 m/s²，落地时间约是', o:['2 s','1 s','4 s','0.5 s'], a:0 },
+    { q:'汽车以 10 m/s 行驶，刹车后加速度大小 2 m/s²，停下需要', o:['5 s','2 s','10 s','20 s'], a:0 },
+    { q:'力的三要素是', o:['大小、方向、作用点','大小、方向、速度','质量、方向、作用点','大小、时间、作用点'], a:0 },
+    { q:'合力与分力的关系是', o:['等效替代','完全相同','互不相干','大小一定相等'], a:0 },
+    { q:'重力的方向总是', o:['竖直向下','垂直斜面向下','指向地心沿地表切线','水平方向'], a:0 },
+    { q:'弹力产生的条件是', o:['相互接触且发生弹性形变','只要接触','只要有力','只要运动'], a:0 },
+    { q:'加速度方向与速度方向相同时，物体做', o:['加速运动','减速运动','匀速运动','曲线运动'], a:0 },
+    { q:'牛顿的单位用基本单位表示是', o:['kg·m/s²','kg·m/s','kg/s²','kg·m²/s²'], a:0 },
+    { q:'做匀变速直线运动的物体，平均速度等于', o:['(v₀+v)/2','v₀+v','2(v₀+v)','(v−v₀)/2'], a:0 }
   ];
-  const DISTRACTORS = ['敌人','河流','风暴','命令','安静的','珍稀的','器械','借口','阴影','尽头','顾客','荣耀'];
 
   /* ===== 状态 ===== */
   const MAXHP = 100;
   const DAMAGE = 20;
+  const HEAL = 10;
   const state = {
     hp: { 1: MAXHP, 2: MAXHP },
     turn: 1,
@@ -532,20 +565,16 @@
   setupSide(1); setupSide(2);
 
   /* ===== 出题 ===== */
-  let lastWord = '';
+  let lastQ = '';
   function makeQuestion(){
-    let item = WORDS[Math.floor(Math.random()*WORDS.length)];
-    if(WORDS.length > 1){ while(item.w === lastWord) item = WORDS[Math.floor(Math.random()*WORDS.length)]; }
-    lastWord = item.w;
+    let item = QBANK[Math.floor(Math.random()*QBANK.length)];
+    if(QBANK.length > 1){ while(item.q === lastQ) item = QBANK[Math.floor(Math.random()*QBANK.length)]; }
+    lastQ = item.q;
 
-    const pool = DISTRACTORS.filter(d => d !== item.right);
-    const wrongs = [];
-    while(wrongs.length < 3){
-      const c = pool[Math.floor(Math.random()*pool.length)];
-      if(!wrongs.includes(c)) wrongs.push(c);
-    }
-    const opts = [item.right, ...wrongs].sort(()=> Math.random() - 0.5);
-    return { word: item.w, right: item.right, opts };
+    const right = item.o[item.a];
+    const opts = [right, ...item.o.filter(t => t !== right)]
+      .sort(()=> Math.random() - 0.5);
+    return { word: item.q, right, opts };
   }
 
   /* ===== 渲染作答区 ===== */
@@ -574,7 +603,7 @@
       $('pl'+p).classList.toggle('dim', !on);
       $('fb'+p).classList.toggle('dim', !on);
     });
-    $('turnTip').textContent = state.turn + 'P 回合 · 答对即可出招';
+    $('turnTip').textContent = state.turn + 'P 回合 · 答对出招，答错对方回血';
   }
 
   function renderHp(){
@@ -585,9 +614,9 @@
   }
 
   /* ===== 伤害飘字 ===== */
-  function floatDamage(p, text){
+  function floatDamage(p, text, heal){
     const el = document.createElement('div');
-    el.className = 'dmg';
+    el.className = 'dmg' + (heal ? ' heal' : '');
     el.textContent = text;
     el.style.left = (p === 1 ? 14 : 72) + '%';
     el.style.bottom = '56%';
@@ -614,9 +643,26 @@
       if(correct){
         playHit(p, foe);
       }else{
-        nextTurn();
+        healFoe(foe);          // 答错：对方回血
+        setTimeout(nextTurn, 620);
       }
     }, correct ? 430 : 620);
+  }
+
+  /* 答错惩罚：对手回复血量（不超过上限） */
+  function healFoe(p){
+    const before = state.hp[p];
+    state.hp[p] = Math.min(MAXHP, state.hp[p] + HEAL);
+    const gain = state.hp[p] - before;
+    renderHp();
+    if(gain > 0){
+      floatDamage(p, '+' + gain, true);
+      const el = $('pl'+p);
+      el.classList.add('heal');
+      setTimeout(()=> el.classList.remove('heal'), 520);
+    } else {
+      floatDamage(p, '满血', true);
+    }
   }
 
   /* ===== 台上原位逐帧出招（不再开全屏插画） ===== */
