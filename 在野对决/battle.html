@@ -1260,7 +1260,7 @@
     $('darken').classList.remove('on');
     $('ashLayer').innerHTML = '';
 
-    state.turn = 1;
+    state.turn = (match.round % 2) ? 1 : 2;   /* 第 2 回合由 2P 先答，两边机会对等 */
     state.q[1] = makeQuestion();
     state.q[2] = makeQuestion();
     renderPanel(1); renderPanel(2);
