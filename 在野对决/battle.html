@@ -918,6 +918,18 @@
       return ctx;
     }
     /* 预解码真实采样：拳击/殴打、挥剑 + 拳皇播报 */
+    const CUE_LOADING = {};
+    function ensureCue(name){
+      if(CUES[name]) return Promise.resolve(CUES[name]);
+      if(CUE_LOADING[name]) return CUE_LOADING[name];
+      const c = init(); const url = CUES_SRC[name];
+      if(!c || !url) return Promise.resolve(null);
+      CUE_LOADING[name] = fetch(url).then(r=> r.arrayBuffer())
+        .then(ab=> new Promise((res,rej)=> c.decodeAudioData(ab, res, rej)))
+        .then(buf=>{ CUES[name] = buf; return buf; })
+        .catch(()=> null);
+      return CUE_LOADING[name];
+    }
     function loadSamples(){
       const c = init(); if(!c) return;
       Object.keys(SAMPLE_SRC).forEach(k=>{
@@ -928,20 +940,20 @@
             .catch(()=>{});
         });
       });
-      Object.keys(CUES_SRC).forEach(k=>{
-        fetch(CUES_SRC[k]).then(r=> r.arrayBuffer())
-          .then(ab=> new Promise((res,rej)=> c.decodeAudioData(ab, res, rej)))
-          .then(buf=> CUES[k] = buf)
-          .catch(()=>{});
-      });
+      Object.keys(CUES_SRC).forEach(k=> ensureCue(k));
     }
-    /* 播报采样（不做随机变调） */
+    /* 播报采样（不做随机变调）；缓冲没就绪时现取现放，保证第一回合也一定有声音 */
     function cue(name, vol){
       if(!ctx || !on) return false;
-      const b = CUES[name]; if(!b) return false;
-      const src = ctx.createBufferSource(); src.buffer = b;
-      const g = ctx.createGain(); g.gain.value = (vol === undefined ? 1 : vol);
-      src.connect(g); g.connect(master); src.start();
+      const v = (vol === undefined ? 1 : vol);
+      const start = (b)=>{
+        if(!ctx || !on || !b) return;
+        const src = ctx.createBufferSource(); src.buffer = b;
+        const g = ctx.createGain(); g.gain.value = v;
+        src.connect(g); g.connect(master); src.start();
+      };
+      if(CUES[name]){ start(CUES[name]); return true; }
+      ensureCue(name).then(start);
       return true;
     }
     function playSample(tone, big){
