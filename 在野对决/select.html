@@ -444,13 +444,19 @@
         gain.gain.cancelScheduledValues(t);
         gain.gain.setValueAtTime(Math.max(.0001, gain.gain.value), t);
         gain.gain.exponentialRampToValueAtTime(VOL, t + 1.6);
-        btn.classList.remove('off');
-      }).catch(()=>{});
+        setTimeout(refresh, 350);   // 被浏览器拦下时按钮转灰，点一下即可
+      }).catch(()=>{ btn.classList.add('off'); });
+    }
+    function refresh(){
+      const audible = want && ctx && ctx.state === 'running';
+      btn.classList.toggle('off', !audible);
+      btn.title = audible ? '关闭背景音乐' : '播放背景音乐';
     }
     function mute(){
       want = false;
       playing = false;
       btn.classList.add('off');
+      btn.title = '播放背景音乐';
       if(!ctx || !gain) return;
       const t = ctx.currentTime;
       gain.gain.cancelScheduledValues(t);
@@ -460,8 +466,9 @@
 
     btn.addEventListener('click', e=>{
       e.stopPropagation();
-      if(want){ mute(); }
-      else { want = true; play(); }
+      const audible = want && ctx && ctx.state === 'running';
+      if(audible){ mute(); }
+      else { want = true; btn.classList.remove('off'); play(); }
     });
 
     /* 自动播放被拦时，第一次触摸/按键即起播 */
