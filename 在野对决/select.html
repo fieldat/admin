@@ -480,5 +480,63 @@
   })();
 </script>
 
+<style>
+  #rotTip{display:none}
+  @media (orientation:portrait) and (max-width:820px){
+    #rotTip{
+      display:flex;position:fixed;inset:0;z-index:99;
+      flex-direction:column;align-items:center;justify-content:center;gap:16px;
+      background:rgba(4,3,8,.95);backdrop-filter:blur(6px);
+      text-align:center;padding:28px;color:#ffd23f;
+    }
+    #rotTip .ico{
+      width:72px;height:118px;border-radius:14px;border:2.5px solid #ffd23f;
+      position:relative;box-shadow:0 0 26px rgba(255,210,63,.35);
+      animation:rotSwing 2.4s cubic-bezier(.6,0,.4,1) infinite;
+    }
+    #rotTip .ico::after{
+      content:"";position:absolute;left:50%;bottom:7px;transform:translateX(-50%);
+      width:22px;height:3px;border-radius:2px;background:rgba(255,210,63,.75);
+    }
+    @keyframes rotSwing{
+      0%,22%{transform:rotate(0)}
+      52%,70%{transform:rotate(-90deg)}
+      100%{transform:rotate(-90deg)}
+    }
+    #rotTip p{font-size:19px;font-weight:900;letter-spacing:.14em;color:#ffe7a0}
+    #rotTip b{font-size:12px;font-weight:700;letter-spacing:.06em;color:#a89fb8;display:block;margin-top:-6px}
+    #rotTip em{font-style:normal;font-size:11px;color:#7d7691}
+  }
+</style>
+<div id="rotTip">
+  <div class="ico"></div>
+  <p>请把手机横过来</p>
+  <b>横屏游玩才有完整的擂台视野</b>
+  <em>转成横屏后这个提示会自动消失</em>
+</div>
+<script>
+(function(){
+  var tried = false;
+  function maybeLock(){
+    if(tried) return; tried = true;
+    if(!window.matchMedia('(orientation: portrait) and (max-width: 820px)').matches) return;
+    if(!('ontouchstart' in window)) return;
+    try{
+      var de = document.documentElement;
+      var lock = function(){
+        if(screen.orientation && screen.orientation.lock){
+          try{ screen.orientation.lock('landscape').catch(function(){}); }catch(e){}
+        }
+      };
+      if(de.requestFullscreen && !document.fullscreenElement){
+        de.requestFullscreen().then(lock).catch(function(){});
+      }else{
+        lock();
+      }
+    }catch(e){}
+  }
+  document.addEventListener('pointerdown', maybeLock, {once:true});
+})();
+</script>
 </body>
 </html>
