@@ -19,7 +19,7 @@
   .bg-img{
     position:absolute;inset:0;
     background:url("assets/bg-arena.webp") center center / cover no-repeat;
-    transform:translateY(var(--bg-y,-5.6%)) scale(1.09);
+    transform:translateY(var(--bg-y,1.4%)) scale(1.09);
     transform-origin:50% 42%;
   }
   .bg::before{content:"";position:absolute;inset:0;
@@ -324,7 +324,7 @@
   /* ===== 底部：两个独立作答区 ===== */
   .arena{
     flex:0 0 auto;order:1;display:flex;gap:12px;align-items:stretch;
-    height:34vh;max-height:34dvh;
+    height:38vh;max-height:38dvh;
     padding:1.3vh 2.6vw 1vh;
   }
   .panel{
@@ -356,13 +356,13 @@
   }
   .q-ask{font-size:clamp(10px,.9vw,12px);color:#9c96a9;letter-spacing:.06em;margin-top:-3px}
 
-  .answers{display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,1fr);
+  .answers{display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,minmax(min-content,1fr));
     gap:8px;margin-top:auto;flex:1 1 auto;min-height:0}
   .ans{
     font-family:inherit;cursor:pointer;text-align:left;
     display:flex;align-items:center;gap:8px;
     padding:9px 11px;border-radius:10px;min-height:0;
-    font-size:clamp(15px,1.65vw,21px);font-weight:700;letter-spacing:.03em;color:#ece7f2;
+    font-size:clamp(14px,1.55vw,19px);font-weight:700;letter-spacing:.03em;color:#ece7f2;
     background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.16);
     transition:background .16s,border-color .16s,transform .14s;
     -webkit-tap-highlight-color:transparent;
@@ -374,6 +374,8 @@
     width:19px;height:19px;border-radius:6px;
     background:rgba(255,255,255,.12);font-size:11px;font-weight:900;color:#ffd23f;
   }
+  /* 长选项自动收一点字号，避免两行挤爆答题框 */
+  .ans.long{font-size:clamp(13px,1.35vw,17px);line-height:1.2}
   .ans.right{border-color:#3ddc84;background:rgba(61,220,132,.18)}
   .ans.right .key{background:#3ddc84;color:#062b16}
   .ans.wrong{border-color:#ff4a35;background:rgba(255,74,53,.18)}
@@ -517,6 +519,8 @@
   @media (min-width:821px) and (max-height:760px){
     .q-word{font-size:clamp(19px,2.4vw,30px);min-height:2.2em}
     .answers{gap:6px}
+    .panel{gap:6px}
+    .arena{height:40vh;max-height:40dvh}
   }
 
   /* 手机横屏（矮宽屏）：压缩血条与舞台，答题区贴到底部 */
@@ -900,6 +904,7 @@
       const btn = document.createElement('button');
       btn.className = 'ans';
       btn.innerHTML = '<span class="key">' + k + '</span><span class="txt">' + q.opts[i] + '</span>';
+      if (q.opts[i].length > 20) btn.classList.add('long');
       btn.addEventListener('click', ()=> answer(p, q.opts[i], btn));
       box.appendChild(btn);
     });
