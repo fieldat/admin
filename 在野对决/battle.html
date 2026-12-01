@@ -43,8 +43,8 @@
 
   /* ===== 顶部血条（缩小版） ===== */
   .top{
-    flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;
-    gap:10px;padding:1.5vh 2.6vw 0;
+    flex:0 0 auto;order:3;display:flex;align-items:center;justify-content:space-between;
+    gap:10px;padding:1vh 2.6vw 1.4vh;
   }
   .fighter{display:flex;align-items:center;gap:10px;min-width:0;
     flex:0 1 auto;width:clamp(240px,29vw,450px)}
@@ -208,7 +208,7 @@
   .vs span{font-size:9px;letter-spacing:.26em;color:#7d7691}
 
   /* ===== 舞台（人物缩小） ===== */
-  .stage{position:relative;flex:1 1 auto;min-height:0;overflow:hidden}
+  .stage{position:relative;order:2;flex:1 1 auto;min-height:0;overflow:hidden}
   .player{
     position:absolute;bottom:.5%;height:76%;max-width:40%;
     display:flex;align-items:flex-end;justify-content:center;
@@ -323,9 +323,9 @@
 
   /* ===== 底部：两个独立作答区 ===== */
   .arena{
-    flex:0 0 auto;display:flex;gap:12px;align-items:stretch;
-    height:32vh;max-height:32dvh;
-    padding:1vh 2.6vw 1.6vh;
+    flex:0 0 auto;order:1;display:flex;gap:12px;align-items:stretch;
+    height:34vh;max-height:34dvh;
+    padding:1.3vh 2.6vw 1vh;
   }
   .panel{
     flex:1 1 0;min-width:0;
@@ -350,9 +350,9 @@
   .panel.off .p-state{color:#6d6779}
 
   .q-word{
-    font-size:clamp(18px,2.25vw,28px);font-weight:800;letter-spacing:.01em;color:#fff;
-    text-shadow:0 0 14px rgba(255,255,255,.15);line-height:1.34;
-    display:flex;align-items:center;min-height:2.5em;
+    font-size:clamp(21px,2.6vw,32px);font-weight:800;letter-spacing:.01em;color:#fff;
+    text-shadow:0 0 14px rgba(255,255,255,.15);line-height:1.3;
+    display:flex;align-items:center;min-height:2.3em;
   }
   .q-ask{font-size:clamp(10px,.9vw,12px);color:#9c96a9;letter-spacing:.06em;margin-top:-3px}
 
@@ -362,7 +362,7 @@
     font-family:inherit;cursor:pointer;text-align:left;
     display:flex;align-items:center;gap:8px;
     padding:9px 11px;border-radius:10px;min-height:0;
-    font-size:clamp(14px,1.5vw,20px);font-weight:700;letter-spacing:.03em;color:#ece7f2;
+    font-size:clamp(15px,1.65vw,21px);font-weight:700;letter-spacing:.03em;color:#ece7f2;
     background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.16);
     transition:background .16s,border-color .16s,transform .14s;
     -webkit-tap-highlight-color:transparent;
@@ -515,7 +515,7 @@
 
   /* 矮一点的桌面/笔记本屏：字号略收，避免答题区被挤 */
   @media (min-width:821px) and (max-height:760px){
-    .q-word{font-size:clamp(16px,2.05vw,24px);min-height:2.3em}
+    .q-word{font-size:clamp(19px,2.4vw,30px);min-height:2.2em}
     .answers{gap:6px}
   }
 
