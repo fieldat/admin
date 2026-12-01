@@ -44,27 +44,28 @@
   /* ===== 顶部血条（缩小版） ===== */
   .top{
     flex:0 0 auto;order:3;display:flex;align-items:center;justify-content:space-between;
-    gap:10px;padding:1vh 2.6vw 1.4vh;
+    gap:8px;padding:1vh 2.2vw 1.4vh;
   }
   .fighter{display:flex;align-items:center;gap:10px;min-width:0;
-    flex:0 1 auto;width:clamp(240px,29vw,450px)}
+    flex:1 1 0;width:auto}
   .fighter.right{flex-direction:row-reverse}
-  .fighter.dim{filter:brightness(.6) saturate(.5)}
+  .fighter.dim{filter:brightness(.86) saturate(.78)}
 
   .f-avatar{
-    flex:0 0 auto;width:clamp(52px,6.4vh,78px);aspect-ratio:1;border-radius:11px;
-    border:2.5px solid rgba(255,255,255,.22);object-fit:cover;
+    flex:0 0 auto;width:clamp(52px,6.4vh,78px);aspect-ratio:1;border-radius:2px;
+    object-fit:cover;border:0;
   }
-  .fighter.left .f-avatar{border-color:rgba(255,59,48,.6);box-shadow:0 0 14px rgba(255,59,48,.35)}
-  .fighter.right .f-avatar{border-color:rgba(139,92,246,.6);box-shadow:0 0 14px rgba(139,92,246,.35)}
+  .fighter.left .f-avatar{box-shadow:0 0 0 3px #e2ba6e,0 0 0 5px #5a3a16,0 0 18px rgba(255,110,60,.35),inset 0 0 12px rgba(0,0,0,.7)}
+  .fighter.right .f-avatar{box-shadow:0 0 0 3px #d9b26a,0 0 0 5px #3f2b12,0 0 18px rgba(150,110,255,.35),inset 0 0 12px rgba(0,0,0,.7)}
 
   .f-info{flex:1 1 0;min-width:0}
   .fighter.right .f-info{text-align:right}
   .f-name{
-    font-size:clamp(10px,1vw,13px);font-weight:800;letter-spacing:.1em;margin-bottom:4px;
+    display:flex;align-items:center;
+    font-size:clamp(10px,1vw,13px);font-weight:800;letter-spacing:.1em;margin-bottom:5px;
   }
-  .fighter.left .f-name{color:#ff6a5a}
-  .fighter.right .f-name{color:#b7a3ff}
+  .fighter.left .f-name{color:#ff6a5a;justify-content:flex-start}
+  .fighter.right .f-name{color:#b7a3ff;justify-content:flex-end}
   .f-name .tag{
     display:inline-block;margin:0 5px;padding:0 6px;border-radius:5px;
     font-size:9px;font-weight:900;letter-spacing:.08em;color:#fff;
@@ -72,31 +73,57 @@
   .fighter.left .f-name .tag{background:#a3120c}
   .fighter.right .f-name .tag{background:#3a1f76}
 
-  /* 血条：粗描边外框 + 内部高度是框线 2 倍；掉血先甩红条，灰色余量慢慢下落 */
-  .hpbar{
-    position:relative;height:clamp(26px,3.4vh,40px);border-radius:3px;
-    background:#2b2733;
-    border:6px solid #1d1926;overflow:hidden;
-    box-shadow:0 0 0 1px rgba(255,255,255,.16), inset 0 0 10px rgba(0,0,0,.75), 0 3px 10px rgba(0,0,0,.5);
+  /* ===== 血条（拳皇98 风）：金色斜切外框 + 扫描线血量 + 斜向高光 ===== */
+  .hpwrap{
+    position:relative;flex:1 1 auto;min-width:0;
+    padding:5px;height:clamp(36px,5.2vh,56px);
+    background:linear-gradient(160deg,#fff6d4 0%,#f1c264 16%,#9c6a1e 40%,#ffdf9a 60%,#b07a22 80%,#ffeecc 100%);
+    clip-path:polygon(6% 0,100% 0,94% 100%,0 100%);
+    box-shadow:0 3px 12px rgba(0,0,0,.6),0 0 16px rgba(255,190,90,.3);
   }
-  /* 灰色余量：掉血时刻保持旧长度，随后缓慢收回 */
+  .fighter.right .hpwrap{clip-path:polygon(0 0,94% 0,100% 100%,6% 100%)}
+  .hpbar{
+    position:relative;height:100%;overflow:hidden;background:#221d29;
+    clip-path:polygon(6% 0,100% 0,94% 100%,0 100%);
+    box-shadow:inset 0 1px 0 rgba(0,0,0,.5);
+  }
+  /* 灰色余量：掉血时先卡住旧长度，随后缓慢收回；斜纹表示已扣掉 */
   .hp-trail{
     position:absolute;top:0;bottom:0;left:0;width:100%;
-    background:linear-gradient(180deg,#9d97a8 0%,#6f6979 42%,#4a4452 100%);
+    background:
+      repeating-linear-gradient(135deg,rgba(255,255,255,.14) 0 3px,rgba(0,0,0,.28) 3px 6px),
+      linear-gradient(180deg,#9a95a2 0%,#77727f 45%,#4d4853 100%);
     transition:width .9s linear;
   }
   .fighter.right .hp-trail{left:auto;right:0}
   .hp-fill{position:absolute;top:0;bottom:0;left:0;width:100%;transition:width .22s cubic-bezier(.2,.9,.3,1);z-index:1}
-  .fighter.left .hp-fill{background:linear-gradient(180deg,#ff6a4f 0%,#ff3b30 55%,#b3130b 100%);box-shadow:0 0 13px rgba(255,59,48,.55)}
-  .fighter.right .hp-fill{left:auto;right:0;background:linear-gradient(180deg,#c084fc 0%,#8b5cf6 55%,#5a2fa6 100%);box-shadow:0 0 13px rgba(139,92,246,.55)}
-  .hp-fill::after{content:"";position:absolute;inset:0 0 55% 0;background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,0))}
-  .hp-num{
-    position:absolute;top:50%;transform:translateY(-50%);z-index:2;
-    font-size:clamp(13px,1.15vw,17px);font-weight:900;letter-spacing:.05em;color:#fff;
-    text-shadow:0 1px 3px rgba(0,0,0,.95), 0 0 8px rgba(0,0,0,.8);
+  .fighter.left .hp-fill{background:
+    linear-gradient(180deg,rgba(255,255,255,.42) 0 2px,rgba(255,255,255,0) 3px),
+    linear-gradient(180deg,#ffa24a 0%,#ff5a18 40%,#ee1f06 74%,#b00f03 100%)}
+  .fighter.right .hp-fill{left:auto;right:0;background:
+    linear-gradient(180deg,rgba(255,255,255,.42) 0 2px,rgba(255,255,255,0) 3px),
+    linear-gradient(180deg,#dcb0ff 0%,#a45cff 40%,#7422e0 74%,#4c0a9c 100%)}
+  /* 横向扫描线（细密红线，不压暗底色） */
+  .hp-fill::after{
+    content:"";position:absolute;inset:0;
+    background:repeating-linear-gradient(0deg,rgba(0,0,0,.14) 0 2px,rgba(255,255,255,.05) 2px 4px);
+    opacity:.38;
   }
-  .fighter.left .hp-num{left:8px}
-  .fighter.right .hp-num{right:8px}
+  /* 斜向亮光带 */
+  .hp-fill::before{
+    content:"";position:absolute;top:-30%;bottom:-30%;left:24%;width:20%;
+    background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.82) 46%,rgba(255,255,255,.94) 58%,rgba(255,255,255,0));
+    transform:skewX(-26deg);opacity:.9;z-index:2;
+  }
+  /* 血量数字：像素感白字，压在血条上方的外侧 */
+  .hp-num{
+    z-index:3;flex:0 0 auto;
+    font-size:clamp(18px,1.9vw,28px);font-weight:900;line-height:1;letter-spacing:.02em;color:#fff;
+    font-family:"Impact","Arial Black",sans-serif;
+    text-shadow:0 2px 0 #1a1208,0 3px 0 #140c04,0 0 12px rgba(0,0,0,.95);
+  }
+  .fighter.left .hp-num{margin:0 8px 0 2px}
+  .fighter.right .hp-num{margin:0 2px 0 8px;order:9}
 
   /* 回合胜场标记（小菱形，赢一局点亮一个） */
   .pips{display:inline-flex;gap:5px;margin:0 6px;vertical-align:middle}
@@ -109,8 +136,11 @@
   .fighter.right .pips i.on{background:linear-gradient(180deg,#c084fc,#8b5cf6);border-color:rgba(185,135,255,.95);box-shadow:0 0 10px rgba(139,92,246,.9)}
 
   .round-badge{
-    display:block;margin-top:3px;font-size:clamp(9px,.85vw,12px);font-weight:800;
-    letter-spacing:.2em;color:#8d86a0;
+    display:block;margin-top:6px;
+    font-size:clamp(10px,1.05vw,15px);font-weight:900;letter-spacing:.12em;
+    color:#fff;font-family:"Consolas","Courier New",monospace;
+    text-shadow:0 2px 0 #1a1208,0 0 3px #000,0 0 10px rgba(0,0,0,.85);
+    white-space:nowrap;
   }
 
   /* 声音开关：BGM / 打击音效 / 回合播报 */
@@ -159,6 +189,14 @@
     .snd button{padding:1px 5px;font-size:8px;border-radius:14px}
     .snd button i{width:5px;height:5px}
   }
+  /* 矮屏（手机横屏 / 小笔电）：血条与HUD收窄，给答题区让出高度 */
+  @media (max-height:600px){
+    .hpwrap{height:clamp(28px,5.4vh,36px);padding:4px}
+    .hp-num{font-size:clamp(15px,2.1vw,20px)}
+    .vs b{font-size:clamp(18px,3vw,26px)}
+    .round-badge{font-size:clamp(9px,1.1vw,11px);margin-top:3px}
+    .f-name{margin-bottom:3px}
+  }
 
   /* 开场 / 回合横幅 */
   .roundfx{
@@ -199,13 +237,15 @@
   .gate .hint{margin-top:6px;font-size:11px;letter-spacing:.1em;color:#5f596e}
   @keyframes gateBlink{0%,49%{opacity:1}50%,100%{opacity:.3}}
 
-  .vs{flex:1 1 auto;text-align:center;padding:0 8px}
+  .vs{flex:0 0 clamp(104px,12vw,168px);text-align:center;padding:0 4px}
   .vs b{
-    display:block;font-size:clamp(15px,1.9vw,25px);font-weight:900;font-style:italic;
-    letter-spacing:.06em;color:#ffd23f;
-    text-shadow:0 0 18px rgba(255,210,63,.45),0 2px 0 #4a2c05;
+    display:block;font-size:clamp(24px,3.1vw,44px);font-weight:900;font-style:italic;
+    letter-spacing:.02em;line-height:1;
+    background:linear-gradient(180deg,#fffdf0 0%,#ffe9a8 28%,#e2b455 52%,#9a6a1c 74%,#f6dda0 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 2px 0 #402a08) drop-shadow(0 0 14px rgba(255,196,90,.55));
   }
-  .vs span{font-size:9px;letter-spacing:.26em;color:#7d7691}
+  .vs span{display:none}
 
   /* ===== 舞台（人物缩小） ===== */
   .stage{position:relative;order:2;flex:1 1 auto;min-height:0;overflow:hidden}
@@ -299,6 +339,7 @@
 
   /* 回合提示 */
   .turn-tip{
+    display:none;
     position:absolute;left:50%;top:6%;transform:translateX(-50%);
     padding:4px 18px;border-radius:20px;
     font-size:clamp(11px,1vw,14px);font-weight:800;letter-spacing:.16em;
@@ -529,7 +570,7 @@
     .fighter{width:clamp(160px,24vw,260px)}
     .f-avatar{width:clamp(40px,5.6vh,54px);border-radius:9px;border-width:2px}
     .f-name{margin-bottom:3px}
-    .hpbar{height:clamp(22px,2.9vh,30px);border-width:5px}
+    .hpwrap{height:clamp(24px,3.2vh,32px);padding:2.5px}
     .vs b{font-size:clamp(13px,1.7vw,20px)}
 
     .player{height:88%;max-width:42%}
@@ -566,11 +607,12 @@
     <div class="fighter left" id="fb1">
       <img class="f-avatar" id="ava1" src="assets/avatar-red.webp" alt="炎拳">
       <div class="f-info">
-        <div class="f-name"><span class="tag">1P</span><span id="name1">炎拳 · 火</span><span class="pips" id="pips1"><i></i><i></i></span></div>
-        <div class="hpbar" id="hpbar1">
-          <div class="hp-trail" id="hpTrail1"></div>
-          <div class="hp-fill" id="hp1"></div>
-          <span class="hp-num" id="hpNum1">100</span>
+        <div class="f-name"><span class="hp-num" id="hpNum1">100</span><span class="tag">1P</span><span id="name1">炎拳 · 火</span><span class="pips" id="pips1"><i></i><i></i></span></div>
+        <div class="hpwrap">
+          <div class="hpbar" id="hpbar1">
+            <div class="hp-trail" id="hpTrail1"></div>
+            <div class="hp-fill" id="hp1"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -586,11 +628,12 @@
     <div class="fighter right" id="fb2">
       <img class="f-avatar" id="ava2" src="assets/avatar-blue.webp" alt="雷影">
       <div class="f-info">
-        <div class="f-name"><span class="pips" id="pips2"><i></i><i></i></span><span id="name2">雷影 · 电</span><span class="tag">2P</span></div>
-        <div class="hpbar" id="hpbar2">
-          <div class="hp-trail" id="hpTrail2"></div>
-          <div class="hp-fill" id="hp2"></div>
-          <span class="hp-num" id="hpNum2">100</span>
+        <div class="f-name"><span class="pips" id="pips2"><i></i><i></i></span><span id="name2">雷影 · 电</span><span class="tag">2P</span><span class="hp-num" id="hpNum2">100</span></div>
+        <div class="hpwrap">
+          <div class="hpbar" id="hpbar2">
+            <div class="hp-trail" id="hpTrail2"></div>
+            <div class="hp-fill" id="hp2"></div>
+          </div>
         </div>
       </div>
     </div>
