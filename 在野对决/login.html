@@ -158,6 +158,7 @@
 
   var loaded=0, doneFiles=0, skipped=0, finished=false, started=false;
   var desired=START_T, active=0, qi=0, queue=[], bufs={}, rangeOK=true;
+  var lowStreak=0;
   var samples=[];
   var cacheP=null;
   var adaptTimer=null;
@@ -347,16 +348,21 @@
     if(samples.length<2) return;
     if(samples[samples.length-1].t - samples[0].t < 600) return;
     var v=speedNow();
+    if(v<0.25){ lowStreak++; } else { lowStreak=0; }
+
     var want=desired;
     if(v>4.0)        want=desired+4;
     else if(v>2.0)   want=desired+3;
     else if(v>1.0)   want=desired+2;
     else if(v>0.45)  want=desired+1;
-    else if(v<0.08)  want=desired-3;
-    else if(v<0.22)  want=desired-2;
-    else if(v<0.45)  want=desired-1;
+    else if(lowStreak>=3){
+      if(v<0.10)     want=desired-3;
+      else if(v<0.18) want=desired-2;
+      else            want=desired-1;
+    }
 
     want=Math.max(MIN_T,Math.min(MAX_T,want));
+    if(want===desired){ pumpWorkers(); return; }
     desired=want;
     elThread.innerHTML = desired + '<i>线程</i>';
     pumpWorkers();
