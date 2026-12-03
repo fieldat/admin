@@ -365,13 +365,13 @@
   /* ===== 底部：两个独立作答区 ===== */
   .arena{
     flex:0 0 auto;order:1;display:flex;gap:12px;align-items:stretch;
-    height:42vh;max-height:42dvh;
-    padding:1.3vh 2.6vw 1vh;
+    height:46vh;max-height:46dvh;
+    padding:1vh 2.6vw .8vh;
   }
   .panel{
     flex:1 1 0;min-width:0;
-    display:flex;flex-direction:column;gap:8px;
-    padding:12px 15px;border-radius:14px;
+    display:flex;flex-direction:column;gap:7px;
+    padding:10px 14px;border-radius:14px;
     background:rgba(20,16,28,.74);border:1.5px solid rgba(255,255,255,.12);
     transition:border-color .3s,box-shadow .3s,opacity .3s,filter .3s;
   }
@@ -393,17 +393,18 @@
   .q-word{
     font-size:clamp(21px,2.6vw,32px);font-weight:800;letter-spacing:.01em;color:#fff;
     text-shadow:0 0 14px rgba(255,255,255,.15);line-height:1.3;
-    display:flex;align-items:center;min-height:2.3em;
+    display:flex;align-items:center;min-height:2em;
   }
   .q-ask{font-size:clamp(10px,.9vw,12px);color:#9c96a9;letter-spacing:.06em;margin-top:-3px}
 
-  .answers{display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,minmax(min-content,1fr));
-    gap:8px;margin-top:auto;flex:1 1 auto;min-height:0}
+  .answers{display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,minmax(0,1fr));
+    gap:7px;margin-top:auto;flex:1 1 auto;min-height:0}
   .ans{
     font-family:inherit;cursor:pointer;text-align:left;
     display:flex;align-items:center;gap:8px;
-    padding:9px 11px;border-radius:10px;min-height:0;
-    font-size:clamp(15px,1.68vw,21px);font-weight:700;letter-spacing:.02em;color:#ece7f2;
+    padding:7px 10px;border-radius:10px;min-height:0;line-height:1.15;
+    font-size:clamp(21px,2.6vw,32px);font-weight:700;letter-spacing:.02em;color:#ece7f2;
+    overflow:hidden;word-break:break-word;
     background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.16);
     transition:background .16s,border-color .16s,transform .14s;
     -webkit-tap-highlight-color:transparent;
@@ -416,7 +417,7 @@
     background:rgba(255,255,255,.12);font-size:11px;font-weight:900;color:#ffd23f;
   }
   /* 长选项自动收一点字号，避免两行挤爆答题框 */
-  .ans.long{font-size:clamp(13.5px,1.4vw,17.5px);line-height:1.2}
+  .ans.long{font-size:clamp(18px,2.15vw,26px);line-height:1.22}
   .ans.right{border-color:#3ddc84;background:rgba(61,220,132,.18)}
   .ans.right .key{background:#3ddc84;color:#062b16}
   .ans.wrong{border-color:#ff4a35;background:rgba(255,74,53,.18)}
@@ -559,6 +560,8 @@
   /* 矮一点的桌面/笔记本屏：字号略收，避免答题区被挤 */
   @media (min-width:821px) and (max-height:760px){
     .q-word{font-size:clamp(19px,2.4vw,30px);min-height:2.2em}
+    .ans{font-size:clamp(19px,2.4vw,30px)}
+    .ans.long{font-size:clamp(17px,2.05vw,25px)}
     .answers{gap:6px}
     .panel{gap:6px}
     .arena{height:43vh;max-height:43dvh}
@@ -582,7 +585,7 @@
     .q-word{font-size:clamp(13px,1.75vw,17px);min-height:2.4em;line-height:1.28}
     .q-ask{display:none}
     .answers{gap:6px;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,1fr)}
-    .ans{padding:6px 8px;gap:5px;font-size:clamp(12px,1.25vw,16px);border-radius:9px;line-height:1.2}
+    .ans{padding:6px 8px;gap:5px;font-size:clamp(13px,1.75vw,17px);border-radius:9px;line-height:1.2}
     .ans .key{width:16px;height:16px;font-size:10px;border-radius:5px}
     .p-tag{font-size:9px;padding:1px 7px}
     .p-state{font-size:9px}
@@ -938,6 +941,28 @@
   }
 
   /* ===== 渲染作答区 ===== */
+  /* 字号与题干一致；个别太长的选项在渲染后按实际溢出逐级缩小，保证不撑出答题框 */
+  function fitAnswers(p){
+    const box = $('ans'+p);
+    if(!box) return;
+    const btns = Array.from(box.querySelectorAll('.ans'));
+    btns.forEach(b=> b.style.fontSize = '');
+    btns.forEach(b=>{
+      const txt = b.querySelector('.txt');
+      if(!txt) return;
+      const cs = getComputedStyle(b);
+      const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+      let size = parseFloat(cs.fontSize) || 21;
+      let guard = 0;
+      const spill = () => (b.scrollHeight > b.clientHeight + 2);
+      while(spill() && size > 11 && guard++ < 40){
+        size -= 1;
+        b.style.fontSize = size + 'px';
+      }
+    });
+  }
+  function fitAll(){ fitAnswers(1); fitAnswers(2); }
+
   function renderPanel(p){
     const q = state.q[p];
     $('word'+p).textContent = q.word;
@@ -947,10 +972,11 @@
       const btn = document.createElement('button');
       btn.className = 'ans';
       btn.innerHTML = '<span class="key">' + k + '</span><span class="txt">' + q.opts[i] + '</span>';
-      if (q.opts[i].length > 20) btn.classList.add('long');
       btn.addEventListener('click', ()=> answer(p, q.opts[i], btn));
       box.appendChild(btn);
     });
+    requestAnimationFrame(()=> fitAnswers(p));
+    setTimeout(()=> fitAnswers(p), 260);
   }
 
   /* ===== 回合态 ===== */
@@ -1705,6 +1731,9 @@
   renderHp();
   renderPips();
   renderTurn();
+  window.addEventListener('resize', ()=> requestAnimationFrame(fitAll));
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(fitAll);
+  setTimeout(fitAll, 400);
 
   $('again').addEventListener('click', ()=>{
     location.href = 'battle.html' + location.search;
@@ -1772,3 +1801,4 @@
 </script>
 </body>
 </html>
+
