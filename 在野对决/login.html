@@ -344,6 +344,8 @@
   /* ---------- 按网速调线程 ---------- */
   function adapt(){
     if(finished || !started) return;
+    if(samples.length<2) return;
+    if(samples[samples.length-1].t - samples[0].t < 600) return;
     var v=speedNow();
     var want=desired;
     if(v>4.0)        want=desired+4;
