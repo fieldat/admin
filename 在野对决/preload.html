@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>在野对决 · 装载中</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:#06050a;
+    font-family:"Noto Sans SC","Microsoft YaHei","PingFang SC",sans-serif;
+    color:#fff;-webkit-user-select:none;user-select:none}
+
+  /* 背景：纯 CSS，不依赖任何外链资源 */
+  .bg{position:fixed;inset:0;
+    background:
+      radial-gradient(58% 62% at 50% 40%,rgba(255,140,40,.16),transparent 62%),
+      radial-gradient(42% 46% at 78% 78%,rgba(150,80,255,.13),transparent 66%),
+      linear-gradient(180deg,#0a0810 0%,#06050a 55%,#030207 100%);}
+  .grid{position:fixed;inset:0;opacity:.16;pointer-events:none;
+    background-image:linear-gradient(rgba(255,210,63,.16) 1px,transparent 1px),
+                     linear-gradient(90deg,rgba(255,210,63,.16) 1px,transparent 1px);
+    background-size:64px 64px;
+    mask-image:radial-gradient(70% 62% at 50% 46%,#000 30%,transparent 82%);
+    -webkit-mask-image:radial-gradient(70% 62% at 50% 46%,#000 30%,transparent 82%)}
+  .vig{position:fixed;inset:0;pointer-events:none;
+    background:radial-gradient(120% 90% at 50% 45%,transparent 48%,rgba(0,0,0,.72) 100%)}
+
+  .wrap{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:clamp(14px,2.2vh,26px);padding:4vh 6vw}
+
+  /* 顶部标题 */
+  .head{position:fixed;top:0;left:0;right:0;z-index:3;display:flex;align-items:center;
+    justify-content:space-between;padding:clamp(14px,2.6vh,28px) clamp(18px,3vw,44px)}
+  .brand{display:flex;flex-direction:column;gap:4px}
+  .brand b{font-size:clamp(15px,1.5vw,21px);font-weight:900;letter-spacing:.22em;color:#ffd23f;
+    text-shadow:0 0 18px rgba(255,170,50,.45)}
+  .brand span{font-size:clamp(9px,0.82vw,12px);letter-spacing:.24em;color:#8d86a2}
+  .count{font-size:clamp(11px,1vw,15px);letter-spacing:.14em;color:#b7aecb;font-weight:700}
+  .count i{font-style:normal;color:#ffd23f}
+
+  /* 百分比 */
+  .pct{font-size:clamp(58px,10.5vw,150px);font-weight:900;line-height:.92;letter-spacing:-.02em;
+    background:linear-gradient(180deg,#fff6d0 0%,#ffd23f 42%,#ff8c1a 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 6px 26px rgba(255,150,40,.42));
+    font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+  .pct s{font-size:.26em;text-decoration:none;margin-left:.14em;color:#ffd23f;
+    -webkit-text-fill-color:#ffd23f;letter-spacing:0}
+
+  /* 进度条 */
+  .bar{position:relative;width:min(74vw,960px);height:clamp(14px,1.9vh,20px);
+    border-radius:12px;overflow:hidden;
+    background:rgba(255,255,255,.055);
+    border:1px solid rgba(255,210,63,.34);
+    box-shadow:inset 0 3px 12px rgba(0,0,0,.85),0 0 26px rgba(255,150,40,.12)}
+  .fill{position:relative;height:100%;width:0%;border-radius:12px;
+    background:linear-gradient(90deg,#ff6a00,#ffb02e 46%,#ffe792 78%,#fff6cc);
+    box-shadow:0 0 22px rgba(255,180,60,.75),0 0 44px rgba(255,120,20,.4);
+    transition:width .16s linear}
+  .fill::after{content:"";position:absolute;inset:0;border-radius:12px;
+    background-image:repeating-linear-gradient(112deg,rgba(255,255,255,.32) 0 9px,transparent 9px 20px);
+    animation:flow .85s linear infinite;opacity:.55}
+  @keyframes flow{from{background-position:0 0}to{background-position:40px 0}}
+  .bar.idle .fill::after{animation:none;opacity:.25}
+
+  /* 三个数据 */
+  .stats{display:flex;gap:clamp(18px,4vw,64px);flex-wrap:wrap;justify-content:center}
+  .stat{min-width:clamp(96px,12vw,150px);text-align:center}
+  .stat em{display:block;font-style:normal;font-size:clamp(9px,.82vw,12px);letter-spacing:.2em;
+    color:#8b83a0;margin-bottom:6px}
+  .stat b{font-size:clamp(18px,2.1vw,30px);font-weight:900;color:#ffe7a0;letter-spacing:.02em;
+    font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+  .stat b u{text-decoration:none;font-size:.56em;color:#c9b37a;margin-left:2px}
+  .stat b i{font-style:normal;font-size:.5em;color:#a99fc0;margin-left:3px;letter-spacing:.08em}
+
+  /* 当前文件 */
+  .cur{font-size:clamp(10px,.92vw,13px);color:#7f7794;letter-spacing:.06em;
+    max-width:min(74vw,960px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    font-family:ui-monospace,Consolas,monospace;height:1.4em}
+
+  /* 按钮 */
+  .next{margin-top:clamp(6px,1.4vh,18px);
+    padding:clamp(11px,1.5vh,17px) clamp(30px,4vw,58px);
+    font-size:clamp(14px,1.5vw,22px);font-weight:900;letter-spacing:.24em;text-indent:.24em;
+    color:#120d04;background:linear-gradient(180deg,#ffe27a,#ffb42e 55%,#f08a10);
+    border:1px solid #ffe9a8;border-radius:999px;cursor:pointer;
+    box-shadow:0 10px 30px rgba(255,150,40,.32),inset 0 1px 0 rgba(255,255,255,.7);
+    transition:transform .14s ease,box-shadow .2s ease,filter .2s ease;
+    animation:pulse 2.6s ease-in-out infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 10px 30px rgba(255,150,40,.28),inset 0 1px 0 rgba(255,255,255,.7)}
+    50%{box-shadow:0 12px 42px rgba(255,170,50,.55),inset 0 1px 0 rgba(255,255,255,.8)}}
+  .next:hover{transform:translateY(-2px) scale(1.02)}
+  .next:active{transform:scale(.98);filter:brightness(.95)}
+  .next[disabled]{cursor:not-allowed;animation:none;filter:grayscale(.75) brightness(.72);
+    box-shadow:none;transform:none;color:#2a2418}
+
+  .tip{position:fixed;bottom:clamp(10px,2vh,22px);left:0;right:0;text-align:center;
+    font-size:clamp(9px,.78vw,11px);letter-spacing:.18em;color:#5f5972}
+</style>
+</head>
+<body>
+<div class="bg"></div><div class="grid"></div><div class="vig"></div>
+
+<div class="head">
+  <div class="brand">
+    <b>在 野 对 决</b>
+    <span>正在装载对战素材</span>
+  </div>
+  <div class="count"><i id="fc">0</i> / <span id="ft">0</span> 个文件</div>
+</div>
+
+<div class="wrap">
+  <div class="pct" id="pct">0<s>%</s></div>
+
+  <div class="bar idle" id="bar"><div class="fill" id="fill"></div></div>
+
+  <div class="stats">
+    <div class="stat"><em>总 大 小</em><b id="sTotal">0.00<i>MB</i></b></div>
+    <div class="stat"><em>已 下 载</em><b id="sDone">0.00<i>MB</i></b></div>
+    <div class="stat"><em>当 前 网 速</em><b id="sSpeed">0.00<i>MB/s</i></b></div>
+  </div>
+
+  <div class="cur" id="cur">准备中…</div>
+
+  <button class="next" id="next" disabled>下 载 中…</button>
+</div>
+
+<div class="tip">素材下载完成后点击上方按钮进入 · 进入后将不再卡顿</div>
+
+<script>
+(function(){
+  var FILES = [{"p":"select.html","s":19456},{"p":"login.html","s":3153},{"p":"battle.html","s":89526},{"p":"assets/atk-blue-01.webp","s":79122},{"p":"assets/atk-blue-02.webp","s":81596},{"p":"assets/atk-blue-03.webp","s":58928},{"p":"assets/atk-blue-04.webp","s":66870},{"p":"assets/atk-blue-05.webp","s":51894},{"p":"assets/atk-blue-06.webp","s":55138},{"p":"assets/atk-blue-07.webp","s":72184},{"p":"assets/atk-blue-08.webp","s":66068},{"p":"assets/atk-blue.webp","s":157812},{"p":"assets/atk-red-01.webp","s":52906},{"p":"assets/atk-red-02.webp","s":50306},{"p":"assets/atk-red-03.webp","s":50806},{"p":"assets/atk-red-04.webp","s":60350},{"p":"assets/atk-red-05.webp","s":49408},{"p":"assets/atk-red-06.webp","s":51466},{"p":"assets/atk-red-07.webp","s":53970},{"p":"assets/atk-red-08.webp","s":46756},{"p":"assets/atk-red.webp","s":103256},{"p":"assets/avatar-blue.webp","s":13000},{"p":"assets/avatar-red.webp","s":12500},{"p":"assets/bg-arena.webp","s":115584},{"p":"assets/bgm-battle.mp3","s":1640116},{"p":"assets/bgm-select.mp3","s":397523},{"p":"assets/btn-frame.webp","s":73104},{"p":"assets/cover-login.webp","s":174822},{"p":"assets/fighter-blue.webp","s":120908},{"p":"assets/fighter-red.webp","s":107008},{"p":"assets/fin-blue.webp","s":85334},{"p":"assets/fin-red.mp4","s":1303941},{"p":"assets/fin-red.webp","s":53290},{"p":"assets/sfx-go.mp3","s":18434},{"p":"assets/sfx-hit-blue-1.mp3","s":7985},{"p":"assets/sfx-hit-blue-2.mp3","s":8403},{"p":"assets/sfx-hit-blue-3.mp3","s":8403},{"p":"assets/sfx-hit-red.mp3","s":7567},{"p":"assets/sfx-ko.mp3","s":20106},{"p":"assets/sfx-ready-go.mp3","s":40586},{"p":"assets/sfx-ready.mp3","s":24703},{"p":"assets/sfx-round1.mp3","s":26375},{"p":"assets/sfx-round2.mp3","s":28047},{"p":"assets/sfx-round3.mp3","s":29301}];
+  var TOTAL = 0;
+  for (var i=0;i<FILES.length;i++) TOTAL += FILES[i].s;
+
+  var elPct=document.getElementById('pct'), elFill=document.getElementById('fill'),
+      elBar=document.getElementById('bar'), elFC=document.getElementById('fc'),
+      elFT=document.getElementById('ft'), elCur=document.getElementById('cur'),
+      elTotal=document.getElementById('sTotal'), elDone=document.getElementById('sDone'),
+      elSpeed=document.getElementById('sSpeed'), elNext=document.getElementById('next');
+
+  var loaded=0, doneFiles=0, skipped=0, finished=false, running=false;
+  var samples=[];           // {t, b}
+  var CACHE='ydjz-v1';
+
+  function mb(n){ return (n/1048576).toFixed(2); }
+  function setPct(p){ elPct.innerHTML = p + '<s>%</s>'; }
+  function setBar(p){ elFill.style.width = p + '%'; }
+
+  elFT.textContent = FILES.length;
+  elTotal.innerHTML = mb(TOTAL) + '<i>MB</i>';
+  elDone.innerHTML = '0.00<i>MB</i>';
+
+  // ---- 速度采样 ----
+  function pushSample(){
+    var t = performance.now();
+    samples.push({t:t, b:loaded});
+    while (samples.length > 2 && t - samples[0].t > 900) samples.shift();
+  }
+  function speedNow(){
+    if (samples.length < 2) return 0;
+    var a = samples[0], b = samples[samples.length-1];
+    var dt = (b.t - a.t) / 1000;
+    if (dt <= 0.02) return 0;
+    var v = (b.b - a.b) / dt / 1048576;
+    return v > 0 ? v : 0;
+  }
+
+  var uiTimer = setInterval(function(){
+    var v = speedNow();
+    // 网速为 0 时明确写 0
+    elSpeed.innerHTML = v.toFixed(2) + '<i>MB/s</i>';
+    if (v < 0.02) elBar.classList.add('idle'); else elBar.classList.remove('idle');
+  }, 180);
+
+  // ---- 缓存 & Service Worker ----
+  var cacheP = null;
+  try { cacheP = ('caches' in window) ? caches.open(CACHE) : Promise.resolve(null); }
+  catch(e){ cacheP = Promise.resolve(null); }
+
+  var swReady = Promise.resolve();
+  try {
+    if ('serviceWorker' in navigator) {
+      swReady = navigator.serviceWorker.register('sw.js').then(function(){
+        return navigator.serviceWorker.ready;
+      }).catch(function(){});
+    }
+  } catch(e){}
+
+  // ---- 单个文件 ----
+  function loadOne(item){
+    var url = item.p;
+    var req = new Request(url, {cache:'no-store'});
+    return fetch(req).then(function(res){
+      if (!res.ok) throw new Error(res.status);
+      var ctype = res.headers.get('Content-Type') || '';
+      if (!res.body || !res.body.getReader) {
+        return res.blob().then(function(bl){
+          loaded += bl.size; doneFiles++; pushSample(); paint(item.p);
+          return cacheP.then(function(c){
+            if (c) return c.put(url, new Response(bl, {headers:{'Content-Type':ctype}}));
+          });
+        });
+      }
+      var reader = res.body.getReader();
+      var chunks = [];
+      function pump(){
+        return reader.read().then(function(r){
+          if (r.done) return;
+          if (r.value) { chunks.push(r.value); loaded += r.value.length; pushSample(); }
+          return pump();
+        });
+      }
+      return pump().then(function(){
+        var blob = new Blob(chunks, {type:ctype});
+        doneFiles++; paint(item.p);
+        return cacheP.then(function(c){
+          if (c) return c.put(url, new Response(blob, {headers:{'Content-Type':ctype}}));
+        });
+      });
+    });
+  }
+
+  function paint(curName){
+    var p = TOTAL ? Math.min(100, loaded / TOTAL * 100) : 0;
+    setPct(p.toFixed(p < 10 ? 1 : 0));
+    setBar(p);
+    elFC.textContent = doneFiles;
+    elDone.innerHTML = mb(loaded) + '<i>MB</i>';
+    if (curName) elCur.textContent = '正在装载  ' + curName;
+    if (loaded >= TOTAL && !finished) finish();
+  }
+
+  // ---- 调度：4 路并发 ----
+  function start(){
+    if (running) return;
+    running = true;
+    pushSample();
+    var idx = 0, CONC = 4, active = 0;
+
+    function next(){
+      if (finished) return;
+      if (idx >= FILES.length) {
+        if (active === 0) finish();
+        return;
+      }
+      var item = FILES[idx++];
+      active++;
+      loadOne(item).catch(function(){
+        skipped++;
+        loaded += item.s;
+        doneFiles++;
+        paint(item.p);
+      }).then(function(){
+        active--;
+        next();
+      });
+    }
+    for (var i=0;i<CONC;i++) next();
+  }
+
+  function finish(){
+    if (finished) return;
+    finished = true;
+    clearInterval(uiTimer);
+    loaded = TOTAL;
+    setPct('100'); setBar(100);
+    elFC.textContent = FILES.length;
+    elDone.innerHTML = mb(TOTAL) + '<i>MB</i>';
+    elSpeed.innerHTML = '0.00<i>MB/s</i>';
+    elCur.textContent = skipped
+      ? ('装载完成 · ' + skipped + ' 个文件跳过')
+      : '装载完成 · 可以进入对战了';
+    elBar.classList.add('idle');
+    elNext.disabled = false;
+    elNext.textContent = '下 一 步';
+  }
+
+  elNext.addEventListener('click', function(){
+    if (this.disabled) return;
+    this.textContent = '进 入 中…';
+    this.disabled = true;
+    location.href = 'select.html';
+  });
+
+  // 先等 SW ready（最多 800ms），避免首个文件绕过缓存
+  var t0 = setTimeout(start, 800);
+  swReady.then(function(){ clearTimeout(t0); start(); });
+})();
+</script>
+</body>
+</html>
+
