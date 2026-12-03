@@ -13,19 +13,14 @@
     font-family:"Noto Sans SC","Microsoft YaHei","PingFang SC",sans-serif;
   }
 
-  /* 整图铺满背景 */
   .cover{
     position:fixed;inset:0;
     background:url("assets/cover-login.webp") center center / cover no-repeat;
     animation:slowZoom 26s ease-in-out infinite alternate;
     transform-origin:50% 45%;
   }
-  @keyframes slowZoom{
-    from{transform:scale(1)}
-    to{transform:scale(1.045)}
-  }
+  @keyframes slowZoom{ from{transform:scale(1)} to{transform:scale(1.045)} }
 
-  /* 压暗层：底部渐隐 + 四角暗角，保证装载条可读 */
   .shade{
     position:fixed;inset:0;pointer-events:none;
     background:
@@ -37,7 +32,6 @@
         transparent 50%);
   }
 
-  /* ===== 装载条 ===== */
   .loader{
     position:fixed;left:50%;bottom:4vh;transform:translateX(-50%);
     width:min(80vw,1040px);
@@ -86,8 +80,8 @@
   .stats em{font-style:normal;font-size:clamp(8px,.72vw,11px);letter-spacing:.16em;color:#8b83a0;margin-right:5px}
   .stats b{font-size:clamp(10px,1vw,15px);font-weight:900;color:#ffe7a0;font-variant-numeric:tabular-nums}
   .stats b i{font-style:normal;font-size:.76em;color:#bdb2d2;margin-left:1px}
+  .stats .thr b{color:#8ef0b0}
 
-  /* 按钮 */
   .go{
     flex:0 0 auto;cursor:pointer;white-space:nowrap;
     padding:clamp(9px,1.3vh,15px) clamp(16px,2.2vw,34px);
@@ -107,13 +101,11 @@
     50%{box-shadow:0 12px 40px rgba(255,170,50,.62),inset 0 1px 0 rgba(255,255,255,.85)}
   }
 
-  /* 竖屏 / 窄屏：改上下排布 */
   @media (max-aspect-ratio: 1/1){
     .loader{flex-direction:column;align-items:stretch;gap:9px;width:88vw;bottom:6vh}
     .big{text-align:left;min-width:0;font-size:clamp(22px,7vw,40px)}
     .go{width:100%}
   }
-  /* 手机横屏（矮宽屏） */
   @media (max-height:480px) and (orientation:landscape){
     .loader{bottom:3vh;width:88vw;padding:8px 12px;gap:10px}
     .big{font-size:clamp(20px,3vw,30px)}
@@ -140,6 +132,7 @@
       <span><em>总大小</em><b id="sTotal">0.00<i>MB</i></b></span>
       <span><em>已下载</em><b id="sDone">0.00<i>MB</i></b></span>
       <span><em>当前网速</em><b id="sSpeed">0.00<i>MB/s</i></b></span>
+      <span class="thr"><em>并发线程</em><b id="sThread">6<i>线程</i></b></span>
     </div>
   </div>
 
@@ -156,135 +149,274 @@
       elBar=document.getElementById('bar'), elFC=document.getElementById('fc'),
       elFT=document.getElementById('ft'), elCur=document.getElementById('cur'),
       elTotal=document.getElementById('sTotal'), elDone=document.getElementById('sDone'),
-      elSpeed=document.getElementById('sSpeed'), elGo=document.getElementById('go');
+      elSpeed=document.getElementById('sSpeed'), elThread=document.getElementById('sThread'),
+      elGo=document.getElementById('go');
 
-  var loaded=0, doneFiles=0, skipped=0, finished=false, running=false;
-  var samples=[], CACHE='ydjz-v2';
+  var CACHE='ydjz-v2';
+  var CHUNK=512*1024;          /* 分片 512KB */
+  var MIN_T=3, MAX_T=16, START_T=6;
+
+  var loaded=0, doneFiles=0, skipped=0, finished=false, started=false;
+  var desired=START_T, active=0, qi=0, queue=[], bufs={}, rangeOK=true;
+  var samples=[];
+  var cacheP=null;
+  var adaptTimer=null;
 
   function mb(n){ return (n/1048576).toFixed(2); }
   function setPct(p){ elPct.innerHTML = p + '<s>%</s>'; }
 
   elFT.textContent = FILES.length;
   elTotal.innerHTML = mb(TOTAL) + '<i>MB</i>';
+  elThread.innerHTML = desired + '<i>线程</i>';
 
+  /* ---------- 速度 ---------- */
   function pushSample(){
-    var t = performance.now();
-    samples.push({t:t, b:loaded});
-    while (samples.length > 2 && t - samples[0].t > 900) samples.shift();
+    var t=performance.now();
+    samples.push({t:t,b:loaded});
+    while(samples.length>2 && t-samples[0].t>900) samples.shift();
   }
   function speedNow(){
-    if (samples.length < 2) return 0;
+    if(samples.length<2) return 0;
     var a=samples[0], b=samples[samples.length-1];
     var dt=(b.t-a.t)/1000;
-    if (dt <= 0.02) return 0;
+    if(dt<=0.02) return 0;
     var v=(b.b-a.b)/dt/1048576;
-    return v > 0 ? v : 0;
+    return v>0?v:0;
+  }
+  var uiTimer=setInterval(function(){
+    var v=speedNow();
+    elSpeed.innerHTML = v.toFixed(2) + '<i>MB/s</i>';
+    if(v<0.02) elBar.classList.add('idle'); else elBar.classList.remove('idle');
+  },180);
+
+  /* ---------- 缓存 / SW ---------- */
+  try{ cacheP = ('caches' in window) ? caches.open(CACHE) : Promise.resolve(null); }
+  catch(e){ cacheP=Promise.resolve(null); }
+
+  var swReady=Promise.resolve();
+  try{
+    if('serviceWorker' in navigator){
+      swReady = navigator.serviceWorker.register('sw.js')
+        .then(function(){ return navigator.serviceWorker.ready; })
+        .catch(function(){});
+    }
+  }catch(e){}
+
+  /* ---------- Range 探测 ---------- */
+  function probeRange(){
+    var big=FILES.slice().sort(function(a,b){return b.s-a.s;})[0];
+    if(!big) return Promise.resolve(false);
+    return fetch(new Request(big.p,{headers:{'Range':'bytes=0-1'},cache:'no-store'}))
+      .then(function(r){
+        var ok=(r.status===206);
+        if(r.body && r.body.cancel){ try{ r.body.cancel(); }catch(e){} }
+        return ok;
+      }).catch(function(){ return false; });
   }
 
-  var uiTimer = setInterval(function(){
-    var v = speedNow();
-    elSpeed.innerHTML = v.toFixed(2) + '<i>MB/s</i>';   // 没速度就明确写 0
-    if (v < 0.02) elBar.classList.add('idle'); else elBar.classList.remove('idle');
-  }, 180);
-
-  var cacheP = null;
-  try { cacheP = ('caches' in window) ? caches.open(CACHE) : Promise.resolve(null); }
-  catch(e){ cacheP = Promise.resolve(null); }
-
-  var swReady = Promise.resolve();
-  try {
-    if ('serviceWorker' in navigator) {
-      swReady = navigator.serviceWorker.register('sw.js').then(function(){
-        return navigator.serviceWorker.ready;
-      }).catch(function(){});
+  /* ---------- 建任务 ---------- */
+  function build(hasCache){
+    queue=[]; qi=0;
+    for(var i=0;i<FILES.length;i++){
+      var f=FILES[i];
+      if(hasCache[f.p]){ loaded+=f.s; doneFiles++; continue; }
+      if(rangeOK && f.s>CHUNK*1.2){
+        var parts=[], n=0, tasks=[];
+        for(var off=0; off<f.s; off+=CHUNK){
+          var end=Math.min(off+CHUNK,f.s)-1;
+          parts.push(null);
+          tasks.push({f:f,start:off,end:end,pi:n,n:0,got:0});
+          n++;
+        }
+        for(var k=0;k<tasks.length;k++){ tasks[k].n=n; queue.push(tasks[k]); }
+        bufs[f.p]={parts:parts,got:0,size:f.s,ctype:'',failed:false,done:false,fullDone:false};
+      }else{
+        queue.push({f:f,start:0,end:f.s-1,pi:0,n:1,got:0});
+        bufs[f.p]={parts:[null],got:0,size:f.s,ctype:'',failed:false,done:false,fullDone:false};
+      }
     }
-  } catch(e){}
+  }
 
-  function loadOne(item){
-    var url = item.p;
-    return fetch(new Request(url, {cache:'no-store'})).then(function(res){
-      if (!res.ok) throw new Error(res.status);
-      var ctype = res.headers.get('Content-Type') || '';
-      if (!res.body || !res.body.getReader) {
+  /* ---------- 下载一个分片 ---------- */
+  function pull(t){
+    var f=t.f, b=bufs[f.p];
+    if(b.fullDone || b.failed || b.done) return Promise.resolve();
+    t.got=0;
+    var headers={};
+    if(rangeOK) headers['Range']='bytes='+t.start+'-'+t.end;
+
+    return fetch(new Request(f.p,{headers:headers,cache:'no-store'})).then(function(res){
+      if(res.status!==206 && res.status!==200) throw new Error('HTTP '+res.status);
+      if(!b.ctype) b.ctype=res.headers.get('Content-Type')||'';
+
+      if(res.status===200 && t.n>1){
+        /* 服务端忽略了 Range：整包收下，其他分片自动作废 */
         return res.blob().then(function(bl){
-          loaded += bl.size; doneFiles++; pushSample(); paint(item.p);
-          return cacheP.then(function(c){
-            if (c) return c.put(url, new Response(bl, {headers:{'Content-Type':ctype}}));
-          });
+          if(b.fullDone) return;
+          b.fullDone=true; b.parts=[bl]; b.got=bl.size;
+          loaded += bl.size; pushSample(); paint(f.p);
         });
       }
-      var reader = res.body.getReader(), chunks = [];
-      function pump(){
+
+      if(!res.body || !res.body.getReader){
+        return res.blob().then(function(bl){
+          b.parts[t.pi]=bl; b.got+=bl.size; loaded+=bl.size; pushSample(); paint(f.p);
+        });
+      }
+
+      var reader=res.body.getReader(), chunks=[];
+      function pumpRead(){
         return reader.read().then(function(r){
-          if (r.done) return;
-          if (r.value) { chunks.push(r.value); loaded += r.value.length; pushSample(); }
-          return pump();
+          if(r.done) return;
+          if(r.value && r.value.length){
+            chunks.push(r.value);
+            t.got += r.value.length;
+            b.got += r.value.length;
+            loaded += r.value.length;
+            pushSample(); paint(f.p);
+          }
+          return pumpRead();
         });
       }
-      return pump().then(function(){
-        var blob = new Blob(chunks, {type:ctype});
-        doneFiles++; paint(item.p);
-        return cacheP.then(function(c){
-          if (c) return c.put(url, new Response(blob, {headers:{'Content-Type':ctype}}));
-        });
-      });
+      return pumpRead().then(function(){ b.parts[t.pi]=new Blob(chunks); });
     });
   }
 
+  function rollback(t){
+    var b=bufs[t.f.p];
+    if(t.got>0){ loaded-=t.got; b.got-=t.got; t.got=0; }
+  }
+
+  function retry(t){
+    rollback(t);
+    return pull(t).catch(function(){
+      rollback(t);
+      var b=bufs[t.f.p];
+      if(!b.failed){ b.failed=true; skipped++; }
+      var remain=b.size-b.got;
+      if(remain>0){ loaded+=remain; b.got=b.size; }
+    });
+  }
+
+  /* ---------- 文件收尾 ---------- */
+  function finalizeFile(f){
+    var b=bufs[f.p];
+    if(b.done) return;
+    b.done=true;
+    doneFiles++;
+    if(b.got<b.size) loaded += (b.size-b.got);
+    var blob=new Blob(b.parts.filter(function(x){return !!x;}),{type:b.ctype||'application/octet-stream'});
+    cacheP.then(function(c){
+      if(c) return c.put(f.p,new Response(blob,{headers:{'Content-Type':b.ctype||'application/octet-stream'}}));
+    }).catch(function(){});
+  }
+
+  /* ---------- 进度 ---------- */
   function paint(curName){
-    var p = TOTAL ? Math.min(100, loaded / TOTAL * 100) : 0;
-    setPct(p.toFixed(p < 10 ? 1 : 0));
+    var p = TOTAL ? Math.min(100, loaded/TOTAL*100) : 0;
+    setPct(p.toFixed(p<10?1:0));
     elFill.style.width = p + '%';
     elFC.textContent = doneFiles;
-    elDone.innerHTML = mb(loaded) + '<i>MB</i>';
-    if (curName) elCur.textContent = '正在装载  ' + curName;
-    if (loaded >= TOTAL && !finished) finish();
+    elDone.innerHTML = mb(Math.min(loaded,TOTAL)) + '<i>MB</i>';
+    if(curName && !finished) elCur.textContent = '正在装载  ' + curName;
+    if(loaded>=TOTAL && !finished) finish();
   }
 
-  function start(){
-    if (running) return;
-    running = true; pushSample();
-    var idx=0, CONC=4, active=0;
-    function next(){
-      if (finished) return;
-      if (idx >= FILES.length) { if (active === 0) finish(); return; }
-      var item = FILES[idx++]; active++;
-      loadOne(item).catch(function(){
-        skipped++; loaded += item.s; doneFiles++; paint(item.p);
-      }).then(function(){ active--; next(); });
+  /* ---------- 调度 ---------- */
+  function pumpWorkers(){
+    while(!finished && active<desired && qi<queue.length){
+      startOne(queue[qi++]);
     }
-    for (var i=0;i<CONC;i++) next();
   }
 
+  function startOne(t){
+    active++;
+    pull(t).catch(function(){ return retry(t); }).then(function(){
+      active--;
+      var b=bufs[t.f.p];
+      if(b && !b.failed && !b.done && b.got>=b.size) finalizeFile(t.f);
+      paint(t.f.p);
+      pumpWorkers();
+      if(!finished && qi>=queue.length && active===0) finish();
+    });
+  }
+
+  /* ---------- 按网速调线程 ---------- */
+  function adapt(){
+    if(finished || !started) return;
+    var v=speedNow();
+    var want=desired;
+    if(v>4.0)        want=desired+4;
+    else if(v>2.0)   want=desired+3;
+    else if(v>1.0)   want=desired+2;
+    else if(v>0.45)  want=desired+1;
+    else if(v<0.08)  want=desired-3;
+    else if(v<0.22)  want=desired-2;
+    else if(v<0.45)  want=desired-1;
+
+    want=Math.max(MIN_T,Math.min(MAX_T,want));
+    desired=want;
+    elThread.innerHTML = desired + '<i>线程</i>';
+    pumpWorkers();
+  }
+
+  /* ---------- 完成 ---------- */
   function finish(){
-    if (finished) return;
-    finished = true;
+    if(finished) return;
+    finished=true;
     clearInterval(uiTimer);
-    loaded = TOTAL;
+    if(adaptTimer) clearInterval(adaptTimer);
+    loaded=TOTAL;
     setPct('100'); elFill.style.width='100%';
-    elFC.textContent = FILES.length;
-    elDone.innerHTML = mb(TOTAL) + '<i>MB</i>';
-    elSpeed.innerHTML = '0.00<i>MB/s</i>';
-    elCur.textContent = skipped ? ('装载完成 · ' + skipped + ' 个文件跳过') : '装载完成 · 可以进入对战了';
+    elFC.textContent=FILES.length;
+    elDone.innerHTML=mb(TOTAL)+'<i>MB</i>';
+    elSpeed.innerHTML='0.00<i>MB/s</i>';
+    elCur.textContent = skipped ? ('装载完成 · '+skipped+' 个文件跳过') : '装载完成 · 可以进入对战了';
     elBar.classList.add('idle');
-    elGo.disabled = false;
+    elGo.disabled=false;
     elGo.classList.add('ready');
-    elGo.textContent = '下 一 步';
+    elGo.textContent='下 一 步';
   }
 
-  elGo.addEventListener('click', function(){
-    if (this.disabled) return;
-    this.textContent = '进 入 中…';
-    this.disabled = true;
-    location.href = 'select.html';
+  elGo.addEventListener('click',function(){
+    if(this.disabled) return;
+    this.textContent='进 入 中…';
+    this.disabled=true;
+    location.href='select.html';
   });
 
-  // 进入页面即自动开始
-  var t0 = setTimeout(start, 600);
+  /* ---------- 启动 ---------- */
+  function start(){
+    if(started) return;
+    started=true;
+    pushSample();
+
+    var hasCache={};
+    var checks=FILES.map(function(f){
+      return cacheP.then(function(c){
+        if(!c) return false;
+        return c.match(f.p).then(function(m){ return !!m; });
+      }).catch(function(){ return false; })
+      .then(function(hit){ if(hit) hasCache[f.p]=true; });
+    });
+
+    Promise.all([probeRange(),Promise.all(checks)]).then(function(r){
+      rangeOK=r[0];
+      build(hasCache);
+      paint(null);
+      if(desired>queue.length) desired=Math.max(MIN_T,Math.min(desired,queue.length||MIN_T));
+      elThread.innerHTML=desired+'<i>线程</i>';
+      pumpWorkers();
+      if(qi>=queue.length && active===0) finish();
+    });
+  }
+
+  adaptTimer=setInterval(adapt,1200);
+
+  var t0=setTimeout(start,600);
   swReady.then(function(){ clearTimeout(t0); start(); });
 })();
 </script>
 </body>
 </html>
-
 
