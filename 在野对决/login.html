@@ -159,7 +159,6 @@
   var loaded=0, doneFiles=0, skipped=0, finished=false, started=false;
   var desired=START_T, active=0, qi=0, queue=[], bufs={}, rangeOK=true;
   var lowStreak=0;
-  var samples=[];
   var cacheP=null;
   var adaptTimer=null;
 
@@ -170,21 +169,26 @@
   elTotal.innerHTML = mb(TOTAL) + '<i>MB</i>';
   elThread.innerHTML = desired + '<i>线程</i>';
 
-  /* ---------- 速度 ---------- */
+  /* ---------- 速度（EMA 瞬时速度，断流归零） ---------- */
+  var emaV=0, lastT=0, lastB=0;
   function pushSample(){
     var t=performance.now();
-    samples.push({t:t,b:loaded});
-    while(samples.length>2 && t-samples[0].t>900) samples.shift();
+    if(lastT>0){
+      var dt=(t-lastT)/1000;
+      if(dt>=0.04){
+        var inst=(loaded-lastB)/dt/1048576;
+        emaV = emaV>0 ? (emaV*0.65 + inst*0.35) : inst;
+      }
+    }
+    lastT=t; lastB=loaded;
   }
   function speedNow(){
-    if(samples.length<2) return 0;
-    var a=samples[0], b=samples[samples.length-1];
-    var dt=(b.t-a.t)/1000;
-    if(dt<=0.02) return 0;
-    var v=(b.b-a.b)/dt/1048576;
-    return v>0?v:0;
+    if(!lastT) return 0;
+    if(performance.now()-lastT > 900) return 0;
+    return emaV>0?emaV:0;
   }
   var uiTimer=setInterval(function(){
+    if(performance.now()-lastT > 900) emaV=0;
     var v=speedNow();
     elSpeed.innerHTML = v.toFixed(2) + '<i>MB/s</i>';
     if(v<0.02) elBar.classList.add('idle'); else elBar.classList.remove('idle');
@@ -345,8 +349,7 @@
   /* ---------- 按网速调线程 ---------- */
   function adapt(){
     if(finished || !started) return;
-    if(samples.length<2) return;
-    if(samples[samples.length-1].t - samples[0].t < 600) return;
+    if(!lastT) return;
     var v=speedNow();
     if(v<0.25){ lowStreak++; } else { lowStreak=0; }
 
